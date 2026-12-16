@@ -29,6 +29,25 @@ int vehicleCategoryRank(const char* category) {
 
 namespace supermenu {
 
+namespace {
+std::string vehicleCategorySlug(const char* category) {
+    std::string result = category;
+    std::transform(
+        result.begin(),
+        result.end(),
+        result.begin(),
+        [](unsigned char c) {
+            c = static_cast<unsigned char>(std::tolower(c));
+            return c == ' ' || c == '&'
+                ? '_'
+                : static_cast<char>(c);
+        }
+    );
+    return result;
+}
+}
+
+
 void registerVehicleMods() {
     auto& r = registry();
     r.add(makeAction("vehicle.repair", "Repair Vehicle",
@@ -91,6 +110,23 @@ void registerVehicleMods() {
         Category::Vehicles,
         "vehicle.spawner."
     ));
+    const char* vehicleCategories[] = {
+        "Super", "Sports", "Sports Classics", "Muscle",
+        "Coupes & Sedans", "SUVs & Pickups", "Off-Road",
+        "Motorcycles & Bicycles", "Emergency & Military",
+        "Helicopters", "Planes", "Boats"
+    };
+    for (const char* category : vehicleCategories) {
+        const std::string slug = vehicleCategorySlug(category);
+        r.add(makeSubmenu(
+            "vehicle.spawner." + slug,
+            category,
+            std::string(category) +
+                " vehicle category.",
+            Category::Vehicles,
+            "vehicle.spawner." + slug + "."
+        ));
+    }
     r.add(makeGroupedAction(
         "vehicle.spawner.quick.buffalo", "Quick Spawn: Buffalo",
         "Spawn and enter the verified Buffalo model.",
@@ -336,8 +372,10 @@ void registerVehicleMods() {
         }
     );
     for (const VehicleCatalogEntry& entry : sortedVehicles) {
+        const std::string categorySlug =
+            vehicleCategorySlug(entry.category);
         r.add(makeGroupedAction(
-            std::string("vehicle.spawner.catalog.") +
+            std::string("vehicle.spawner.") + categorySlug + "." +
                 std::to_string(entry.key),
             entry.name,
             std::string(entry.category) +
@@ -376,7 +414,7 @@ void registerVehicleMods() {
     };
     for (int i = 0; i < 4; ++i) {
         r.add(makeAction(
-            std::string("vehicle.auto_drive.style.") +
+            std::string("vehicle.auto_drive.style_") +
                 std::to_string(i),
             std::string("Auto Drive Style: ") + styles[i],
             "Apply this verified driving style.",

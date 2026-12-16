@@ -145,6 +145,20 @@ int weaponGroupRank(const char* group) {
     if (g == "Melee") return 9;
     return 10;
 }
+
+std::string weaponCategorySlug(const char* group) {
+    std::string result = group;
+    std::transform(
+        result.begin(), result.end(), result.begin(),
+        [](unsigned char c) {
+            c = static_cast<unsigned char>(std::tolower(c));
+            if (c == ' ' || c == '&')
+                return '_';
+            return static_cast<char>(c);
+        }
+    );
+    return result;
+}
 }
 
 void registerWeaponMods() {
@@ -161,8 +175,23 @@ void registerWeaponMods() {
         Category::Weapons,
         "weapon.spawner."
     ));
+    const char* weaponCategories[] = {
+        "Loadouts", "Pistols", "Revolvers", "SMGs",
+        "Shotguns", "Rifles & MGs", "Snipers",
+        "Heavy & Special", "Throwables", "Melee", "Tools & Other"
+    };
+    for (const char* category : weaponCategories) {
+        const std::string slug = weaponCategorySlug(category);
+        r.add(makeSubmenu(
+            "weapon.spawner." + slug,
+            category,
+            std::string(category) + " weapon category.",
+            Category::Weapons,
+            "weapon.spawner." + slug + "."
+        ));
+    }
     r.add(makeGroupedAction(
-        "weapon.spawner.basic", "Quick Spawn: Basic Weapons",
+        "weapon.spawner.loadouts.basic", "Quick Spawn: Basic Weapons",
         "Give the verified basic weapon loadout.",
         "Loadouts",
         Category::Weapons,
@@ -173,7 +202,7 @@ void registerWeaponMods() {
     };
     for (int i = 0; i < 4; ++i) {
         r.add(makeGroupedAction(
-            std::string("weapon.spawner.loadout.") + std::to_string(i),
+            std::string("weapon.spawner.loadouts.loadout_") + std::to_string(i),
             loadoutNames[i],
             "Give a verified ViceHook weapon loadout.",
             "Loadouts",
@@ -229,7 +258,8 @@ void registerWeaponMods() {
 
     std::vector<WeaponCatalogEntry> sortedWeapons;
     for (const WeaponCatalogEntry& entry : weaponCatalog) {
-        if (!isNonWeaponTextEntry(entry.name))
+        if (!isNonWeaponTextEntry(entry.name) &&
+            WEAPON::IS_WEAPON_VALID(entry.hash))
             sortedWeapons.push_back(entry);
     }
     std::stable_sort(
@@ -248,8 +278,11 @@ void registerWeaponMods() {
         }
     );
     for (const WeaponCatalogEntry& entry : sortedWeapons) {
+        const char* group = weaponGroup(entry.name);
+        const std::string categorySlug =
+            weaponCategorySlug(group);
         r.add(makeGroupedAction(
-            std::string("weapon.spawner.catalog.") +
+            std::string("weapon.spawner.") + categorySlug + "." +
                 std::to_string(entry.hash),
             entry.name,
             std::string(weaponGroup(entry.name)) +
