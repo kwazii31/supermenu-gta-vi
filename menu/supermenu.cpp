@@ -1259,42 +1259,41 @@ void menuKeyHandler(
 
     const bool up = key == KEY_UP || key == VK_NUMPAD8 || key == VK_GAMEPAD_DPAD_UP;
     const bool down = key == KEY_DOWN || key == VK_NUMPAD2 || key == VK_GAMEPAD_DPAD_DOWN;
-    const bool left = key == KEY_LEFT || key == VK_NUMPAD4 || key == VK_GAMEPAD_DPAD_LEFT;
-    const bool right = key == KEY_RIGHT || key == VK_NUMPAD6 || key == VK_GAMEPAD_DPAD_RIGHT;
+    const bool left = key == VK_GAMEPAD_DPAD_LEFT || key == VK_NUMPAD4;
+    const bool right = key == VK_GAMEPAD_DPAD_RIGHT || key == VK_NUMPAD6;
     const bool select = key == KEY_SELECT || key == VK_NUMPAD5 || key == VK_GAMEPAD_A;
     const bool back = key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0 || key == VK_GAMEPAD_B;
 
-    if ((key == KEY_LEFT || key == VK_NUMPAD4) && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 6) % 7;
-        g_pressSearch = true;
-        return;
-    }
-    if ((key == KEY_RIGHT || key == VK_NUMPAD6) && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 1) % 7;
-        g_pressSearch = true;
-        return;
-    }
-
-    if (key == VK_GAMEPAD_DPAD_LEFT && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 6) % 7;
-        g_pressSearch = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_RIGHT && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 1) % 7;
-        g_pressSearch = true;
-        return;
-    }
-
-    if (up || down || left || right) {
-        bool& held = up ? g_navUpHeld : down ? g_navDownHeld :
-                     left ? g_navLeftHeld : g_navRightHeld;
+    if (up || down) {
+        bool& held = up ? g_navUpHeld : g_navDownHeld;
         held = !isUpNow;
         if (!isUpNow && !wasDownBefore) {
             if (up) g_pressUp = true;
             if (down) g_pressDown = true;
-            if (left) g_pressLeft = true;
-            if (right) g_pressRight = true;
+        }
+        return;
+    }
+
+    if (left) {
+        if (isUpNow || wasDownBefore)
+            return;
+        if (tabs[g_tab].player) {
+            g_playerCategory = (g_playerCategory + 6) % 7;
+            g_pressSearch = true;
+        } else {
+            g_pressLeft = true;
+        }
+        return;
+    }
+
+    if (right) {
+        if (isUpNow || wasDownBefore)
+            return;
+        if (tabs[g_tab].player) {
+            g_playerCategory = (g_playerCategory + 1) % 7;
+            g_pressSearch = true;
+        } else {
+            g_pressRight = true;
         }
         return;
     }
@@ -1403,24 +1402,6 @@ void menuKeyHandler(
 
     if (key == KEY_UP) g_pressUp = true;
     if (key == KEY_DOWN) g_pressDown = true;
-    if (key == KEY_LEFT) {
-        if (tabs[g_tab].player) {
-            g_playerCategory =
-                (g_playerCategory + 6) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressLeft = true;
-        }
-    }
-    if (key == KEY_RIGHT) {
-        if (tabs[g_tab].player) {
-            g_playerCategory =
-                (g_playerCategory + 1) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressRight = true;
-        }
-    }
     if (key == VK_GAMEPAD_LEFT_SHOULDER)
         g_pressLeft = true;
     if (key == VK_GAMEPAD_RIGHT_SHOULDER)
@@ -1476,10 +1457,6 @@ void handleMenuInput() {
     if (!g_navUpHeld) g_navRepeatAt[0] = 0;
     if (g_navDownHeld) repeatHeld(true, g_navRepeatAt[1], g_pressDown);
     if (!g_navDownHeld) g_navRepeatAt[1] = 0;
-    if (g_navLeftHeld) repeatHeld(true, g_navRepeatAt[2], g_pressLeft);
-    if (!g_navLeftHeld) g_navRepeatAt[2] = 0;
-    if (g_navRightHeld) repeatHeld(true, g_navRepeatAt[3], g_pressRight);
-    if (!g_navRightHeld) g_navRepeatAt[3] = 0;
 
     if (g_pressSearch) {
         g_menuDirty = true;
