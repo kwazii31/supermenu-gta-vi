@@ -11,28 +11,108 @@
 namespace supermenu {
 
 namespace {
+bool isNonWeaponTextEntry(const char* name) {
+    if (!name || !*name) return true;
+    if (name[0] == '.' || (name[0] >= '0' && name[0] <= '9'))
+        return true;
+    static const char* const skipExact[] = {
+        "Armurerie de Belgique",
+        "Bohemia Zbraň Industries",
+        "Bolt Action",
+        "Break Action",
+        "Coil",
+        "Deever Tech",
+        "Driver",
+        "Fairview Firearms",
+        "Fortune & Son",
+        "Full Auto",
+        "Girardi",
+        "Goodwin",
+        "Hammer",
+        "Hauners Industries",
+        "Hawk & Little",
+        "Hillinger",
+        "Iron",
+        "Klose",
+        "Kozlov",
+        "Mason & Keen",
+        "Mini Putter",
+        "Pump Action",
+        "Putter",
+        "Schlamm",
+        "Unarmed"
+    };
+    for (const char* s : skipExact) {
+        if (std::string(name) == s)
+            return true;
+    }
+    return false;
+}
+
 const char* weaponGroup(const char* name) {
     std::string value = name;
     std::transform(value.begin(), value.end(), value.begin(),
         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (value.find("revolver") != std::string::npos ||
+        value.find(".357") != std::string::npos ||
+        value.find(".38") != std::string::npos)
+        return "Revolvers";
     if (value.find("pistol") != std::string::npos ||
-        value.find("revolver") != std::string::npos)
+        value.find("k17") != std::string::npos ||
+        value.find("es9") != std::string::npos ||
+        value.find("es18") != std::string::npos ||
+        value.find("kalinga") != std::string::npos ||
+        value.find("1922") != std::string::npos)
         return "Pistols";
-    if (value.find("rifle") != std::string::npos ||
-        value.find("carbine") != std::string::npos)
-        return "Rifles";
-    if (value.find("shotgun") != std::string::npos)
-        return "Shotguns";
     if (value.find("smg") != std::string::npos ||
-        value.find("machine pistol") != std::string::npos)
+        value.find("pd-90") != std::string::npos ||
+        value.find("dsg") != std::string::npos)
         return "SMGs";
     if (value.find("sniper") != std::string::npos ||
-        value.find("scope") != std::string::npos)
+        value.find("ff-50") != std::string::npos ||
+        value.find("ff-sr") != std::string::npos ||
+        value.find("sm-69") != std::string::npos ||
+        value.find("sms-01") != std::string::npos ||
+        value.find("laird 350") != std::string::npos ||
+        value.find("tmr") != std::string::npos)
         return "Snipers";
+    if (value.find("shotgun") != std::string::npos ||
+        value.find("sawed-off") != std::string::npos ||
+        value.find("az1200") != std::string::npos ||
+        value.find("super400") != std::string::npos ||
+        value.find("verro") != std::string::npos ||
+        value.find("comshot") != std::string::npos ||
+        value.find("gorse 425") != std::string::npos ||
+        value.find("moreland 850") != std::string::npos ||
+        value.find("kvga-12") != std::string::npos)
+        return "Shotguns";
+    if (value.find("rifle") != std::string::npos ||
+        value.find("carbine") != std::string::npos ||
+        value.find("machine gun") != std::string::npos ||
+        value.find("lmg") != std::string::npos ||
+        value.find("556") != std::string::npos ||
+        value.find("kz-59") != std::string::npos ||
+        value.find("m306") != std::string::npos ||
+        value.find("m350") != std::string::npos ||
+        value.find("hind") != std::string::npos ||
+        value.find("heathen") != std::string::npos ||
+        value.find("mediator") != std::string::npos ||
+        value.find("fra") != std::string::npos)
+        return "Rifles & MGs";
+    if (value.find("grenade") != std::string::npos ||
+        value.find("molotov") != std::string::npos ||
+        value.find("sticky") != std::string::npos ||
+        value.find("bomb") != std::string::npos)
+        return "Throwables";
     if (value.find("launcher") != std::string::npos ||
         value.find("rocket") != std::string::npos ||
-        value.find("grenade") != std::string::npos)
-        return "Heavy Weapons";
+        value.find("h-at") != std::string::npos ||
+        value.find("glr40") != std::string::npos ||
+        value.find("boomer") != std::string::npos ||
+        value.find("speargun") != std::string::npos ||
+        value.find("flare") != std::string::npos ||
+        value.find("shocker") != std::string::npos)
+        return "Heavy & Special";
     if (value.find("knife") != std::string::npos ||
         value.find("bat") != std::string::npos ||
         value.find("hammer") != std::string::npos ||
@@ -40,15 +120,30 @@ const char* weaponGroup(const char* name) {
         value.find("cleaver") != std::string::npos ||
         value.find("machete") != std::string::npos ||
         value.find("knuckles") != std::string::npos ||
-        value.find("hatchet") != std::string::npos)
+        value.find("hatchet") != std::string::npos ||
+        value.find("baton") != std::string::npos ||
+        value.find("golf") != std::string::npos ||
+        value.find("mallet") != std::string::npos ||
+        value.find("wrench") != std::string::npos ||
+        value.find("pipe") != std::string::npos ||
+        value.find("cue") != std::string::npos)
         return "Melee";
-    if (value.find("ammo") != std::string::npos ||
-        value.find("shell") != std::string::npos ||
-        value.find("round") != std::string::npos ||
-        value.find("cal") != std::string::npos ||
-        value.find("mm") != std::string::npos)
-        return "Ammo";
-    return "Special";
+    return "Tools & Other";
+}
+
+int weaponGroupRank(const char* group) {
+    const std::string g = group;
+    if (g == "Loadouts") return 0;
+    if (g == "Pistols") return 1;
+    if (g == "Revolvers") return 2;
+    if (g == "SMGs") return 3;
+    if (g == "Shotguns") return 4;
+    if (g == "Rifles & MGs") return 5;
+    if (g == "Snipers") return 6;
+    if (g == "Heavy & Special") return 7;
+    if (g == "Throwables") return 8;
+    if (g == "Melee") return 9;
+    return 10;
 }
 }
 
@@ -132,11 +227,11 @@ void registerWeaponMods() {
             return true;
         }));
 
-    std::vector<WeaponCatalogEntry> sortedWeapons(
-        weaponCatalog,
-        weaponCatalog +
-            sizeof(weaponCatalog) / sizeof(weaponCatalog[0])
-    );
+    std::vector<WeaponCatalogEntry> sortedWeapons;
+    for (const WeaponCatalogEntry& entry : weaponCatalog) {
+        if (!isNonWeaponTextEntry(entry.name))
+            sortedWeapons.push_back(entry);
+    }
     std::stable_sort(
         sortedWeapons.begin(),
         sortedWeapons.end(),
@@ -144,9 +239,10 @@ void registerWeaponMods() {
            const WeaponCatalogEntry& right) {
             const char* leftGroup = weaponGroup(left.name);
             const char* rightGroup = weaponGroup(right.name);
-            if (std::string(leftGroup) != std::string(rightGroup))
-                return std::string(leftGroup) <
-                       std::string(rightGroup);
+            const int leftRank = weaponGroupRank(leftGroup);
+            const int rightRank = weaponGroupRank(rightGroup);
+            if (leftRank != rightRank)
+                return leftRank < rightRank;
             return std::string(left.name) <
                    std::string(right.name);
         }
@@ -156,27 +252,12 @@ void registerWeaponMods() {
             std::string("weapon.spawner.catalog.") +
                 std::to_string(entry.hash),
             entry.name,
-            "Select this inventory weapon/item by its verified hash.",
+            std::string(weaponGroup(entry.name)) +
+                " - give and equip via inventory task.",
             weaponGroup(entry.name),
             Category::Weapons,
             [hash = entry.hash] {
-                Ped ped =
-                    PLAYER::GET_PLAYER_PED(
-                        PLAYER::GET_PLAYER_INDEX()
-                    );
-                if (!ped.valid())
-                    return false;
-                WEAPON::SET_CURRENT_PED_WEAPON(
-                    ped,
-                    static_cast<Hash>(hash),
-                    TRUE,
-                    -1,
-                    TRUE,
-                    TRUE,
-                    -1
-                );
-                WEAPON::SET_AMMO_IN_CLIP(ped, hash, 100);
-                return true;
+                return game().giveWeapon(hash);
             }
         ));
     }

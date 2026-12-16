@@ -1101,16 +1101,35 @@ void rebuildRegistryItems(const Tab& tab) {
         g_registryItems.end()
     );
 
-    std::stable_sort(
-        g_registryItems.begin(),
-        g_registryItems.end(),
-        [](const supermenu::Feature* left,
-           const supermenu::Feature* right) {
-            if (left->group != right->group)
-                return left->group < right->group;
-            return left->name < right->name;
+    if (!g_searchMode) {
+        std::vector<std::string> groupOrder;
+        for (const supermenu::Feature* feature : g_registryItems) {
+            if (!feature->group.empty() &&
+                std::find(groupOrder.begin(), groupOrder.end(), feature->group) ==
+                    groupOrder.end()) {
+                groupOrder.push_back(feature->group);
+            }
         }
-    );
+        auto groupRank = [&](const std::string& group) -> size_t {
+            if (group.empty()) return 0;
+            auto it = std::find(groupOrder.begin(), groupOrder.end(), group);
+            return it == groupOrder.end()
+                ? groupOrder.size() + 1
+                : static_cast<size_t>(it - groupOrder.begin()) + 1;
+        };
+        std::stable_sort(
+            g_registryItems.begin(),
+            g_registryItems.end(),
+            [&](const supermenu::Feature* left,
+                const supermenu::Feature* right) {
+                const size_t lr = groupRank(left->group);
+                const size_t rr = groupRank(right->group);
+                if (lr != rr)
+                    return lr < rr;
+                return left->name < right->name;
+            }
+        );
+    }
 }
 
 int currentItemCount(const Tab& tab) {

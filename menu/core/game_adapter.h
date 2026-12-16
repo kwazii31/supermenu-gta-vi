@@ -20,6 +20,7 @@ public:
     virtual bool setWantedLevel(int level) = 0;
     virtual bool setPoliceIgnore(bool enabled) = 0;
     virtual bool setInfiniteAmmo(bool enabled) = 0;
+    virtual bool giveWeapon(uint32_t weaponHash) = 0;
     virtual bool giveLoadout(int index) = 0;
     virtual bool setGravity(bool enabled) = 0;
     virtual bool duplicateVehicle() = 0;

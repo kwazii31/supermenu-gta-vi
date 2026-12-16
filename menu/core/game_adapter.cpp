@@ -1,6 +1,8 @@
 #include "game_adapter.h"
 
 #include <algorithm>
+#include <cstring>
+#include <intrin.h>
 
 #include "../../../vicemenu/sdk/inc/main.h"
 #include "../../../vicemenu/sdk/inc/natives.h"
@@ -8,6 +10,190 @@
 namespace supermenu {
 
 namespace {
+
+constexpr uint32_t kKnownBuild = 1794606036;
+constexpr size_t kPinRva = 0x381A110;
+constexpr size_t kUnpinRva = 0x205D410;
+constexpr uint64_t kVehicleTaskHash = 0xB160382E3F59FF92ull;
+constexpr uint64_t kGiveItemAsync = 0xF6B90B9A3B4F8493ull;
+
+bool memReadable(uint64_t p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (p < 0x10000 || p + n < p) return false;
+    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000) {
+        if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) ||
+            mi.State != MEM_COMMIT ||
+            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(mi.Protect & 0xEE)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool memRead(uint64_t p, void* out, size_t n) {
+    if (!memReadable(p, n)) return false;
+    __try {
+        std::memcpy(out, reinterpret_cast<void*>(p), n);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool inGameImage(uint64_t p) {
+    auto* base = reinterpret_cast<uint8_t*>(getGameBase());
+    if (!base || p < reinterpret_cast<uint64_t>(base)) return false;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    return p < reinterpret_cast<uint64_t>(base) + nt->OptionalHeader.SizeOfImage;
+}
+
+uint8_t* tlsBlockAt(int slot) {
+    uint64_t b = 0;
+    return memRead(__readgsqword(0x58) + uint64_t(slot) * 8, &b, 8)
+        ? reinterpret_cast<uint8_t*>(b)
+        : nullptr;
+}
+
+uint64_t programViaSlot(int slot) {
+    uint8_t* blk = tlsBlockAt(slot);
+    uint64_t ctx = 0, vt = 0, f4 = 0;
+    if (!blk ||
+        !memRead(reinterpret_cast<uint64_t>(blk) + 0x1478, &ctx, 8) || !ctx ||
+        !memRead(ctx, &vt, 8) || !inGameImage(vt) ||
+        !memRead(vt + 0x20, &f4, 8) || !inGameImage(f4))
+        return 0;
+    uint64_t prog = 0;
+    __try {
+        prog = reinterpret_cast<uint64_t(*)(uint64_t)>(f4)(ctx);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+    uint32_t count = 0;
+    uint64_t tab = 0;
+    if (!prog || !memRead(prog + 0x144, &count, 4) || count == 0 ||
+        !memRead(prog + 0x148, &tab, 8) || !memReadable(tab, 24))
+        return 0;
+    return prog;
+}
+
+int g_tlsSlot = -1;
+
+uint64_t currentScriptProgram() {
+    if (g_tlsSlot >= 0) {
+        if (uint64_t p = programViaSlot(g_tlsSlot))
+            return p;
+    }
+    for (int k = 0; k < 128; ++k) {
+        if (uint64_t p = programViaSlot(k)) {
+            g_tlsSlot = k;
+            return p;
+        }
+    }
+    return 0;
+}
+
+uint8_t* currentGameBlock() {
+    if (g_tlsSlot < 0)
+        currentScriptProgram();
+    return g_tlsSlot >= 0 ? tlsBlockAt(g_tlsSlot) : nullptr;
+}
+
+uint32_t taskTokenFor(uint64_t typeHash) {
+    static uint64_t cachedProg = 0, cachedHash = 0;
+    static uint32_t cachedToken = 0;
+    uint64_t prog = currentScriptProgram();
+    if (prog && prog == cachedProg && typeHash == cachedHash)
+        return cachedToken;
+    uint32_t count = 0;
+    uint64_t tab = 0;
+    if (!prog || !memRead(prog + 0x148, &tab, 8) || !memRead(prog + 0x144, &count, 4))
+        return 0;
+    static uint8_t buf[136 * 4096];
+    for (uint32_t i = 0; i < count && i < 64; ++i) {
+        struct { uint64_t mod, x; uint32_t base, end; } e{};
+        uint64_t recs = 0;
+        if (!memRead(tab + i * 24ull, &e, 24) || !memRead(e.mod + 0x30, &recs, 8))
+            continue;
+        for (uint32_t first = e.base; first < e.end; first += 4096) {
+            uint32_t n = e.end - first < 4096 ? e.end - first : 4096;
+            if (!memRead(recs + (first - e.base) * 136ull, buf, n * 136ull))
+                break;
+            for (uint32_t k = 0; k < n; ++k) {
+                if (*reinterpret_cast<uint64_t*>(buf + k * 136 + 0x10) == typeHash) {
+                    cachedProg = prog;
+                    cachedHash = typeHash;
+                    cachedToken = first + k;
+                    return cachedToken;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+DWORD callEngineRva(size_t rva, void* a, void* b) {
+    auto* base = reinterpret_cast<uint8_t*>(getGameBase());
+    if (!base) return 1;
+    __try {
+        reinterpret_cast<void(*)(void*, void*)>(base + rva)(a, b);
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return GetExceptionCode();
+    }
+}
+
+uint64_t resolveStrongHandle(uint32_t handle) {
+    __try {
+        uint8_t* blk = currentGameBlock();
+        if (!blk) return 0;
+        auto* ctx = *reinterpret_cast<uint8_t**>(blk + 0x1470);
+        uint64_t slots = *reinterpret_cast<uint64_t*>(ctx + 0x1610);
+        uint32_t stride = *reinterpret_cast<uint32_t*>(ctx + 0x161C);
+        uint64_t v = 0;
+        if (!memRead(slots + ((handle >> 4) & 0xFFFFFF) * static_cast<uint64_t>(stride), &v, 8))
+            return 0;
+        return v & 0x00FFFFFFFFFFFFFFull;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+bool waitAsyncTask(uint64_t task) {
+    uint64_t holder[4]{};
+    if (!memReadable(task, 0x40) ||
+        callEngineRva(kPinRva, holder, reinterpret_cast<void*>(task)) ||
+        !static_cast<uint32_t>(holder[0])) {
+        return false;
+    }
+    uint64_t q[8]{};
+    for (int frame = 0; frame < 90; ++frame) {
+        uint64_t at = resolveStrongHandle(static_cast<uint32_t>(holder[0]));
+        if (at && memRead(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+            callEngineRva(kUnpinRva, holder, nullptr);
+            return q[4] == 0;
+        }
+        WAIT(0);
+    }
+    return false;
+}
+
+bool giveInventoryItemRaw(Ped ped, uint32_t weaponHash, uint64_t landing, uint32_t token) {
+    nativeInit(kGiveItemAsync);
+    nativePush64(ped.a);
+    nativePush64(ped.b);
+    nativePush64(0);
+    nativePush64(0);
+    nativePush64(static_cast<uint64_t>(weaponHash));
+    nativePush64(0xFFFFFFFF00000001ull);
+    nativePush64(0xE4DF46D5ull << 32);
+    nativePush64(landing);
+    nativePush64(0);
+    nativePush64(static_cast<uint64_t>(token));
+    uint64_t* res = nativeCall();
+    return res && waitAsyncTask(res[0]);
+}
 
 class SdkGameAdapter final : public GameAdapter {
 public:
@@ -112,6 +298,71 @@ public:
         if (!ped.valid()) return false;
         infiniteAmmo_ = enabled;
         WEAPON::SET_PED_INFINITE_AMMO_CLIP(ped, enabled);
+        return true;
+    }
+
+    bool giveWeapon(uint32_t weaponHash) override {
+        Ped ped = player();
+        if (!ped.valid() || !WEAPON::IS_WEAPON_VALID(weaponHash))
+            return false;
+
+        if (getGameVersion() != kKnownBuild)
+            return false;
+
+        uint32_t token = taskTokenFor(kVehicleTaskHash);
+        if (!token)
+            return false;
+
+        if (!giveInventoryItemRaw(ped, weaponHash, 0, token))
+            return false;
+
+        bool carrying = false;
+        for (int i = 0; i < 30; ++i) {
+            if (vh::invoke<BOOL>(0x2BD74AAD0D65E791ull, ped, static_cast<Hash>(weaponHash))) {
+                carrying = true;
+                break;
+            }
+            WAIT(0);
+        }
+
+        if (!carrying) {
+            giveInventoryItemRaw(ped, weaponHash, 1ull | (2ull << 32), token);
+            for (int i = 0; i < 30; ++i) {
+                if (vh::invoke<BOOL>(0x2BD74AAD0D65E791ull, ped, static_cast<Hash>(weaponHash))) {
+                    carrying = true;
+                    break;
+                }
+                WAIT(0);
+            }
+        }
+
+        WEAPON::SET_CURRENT_PED_WEAPON(
+            ped,
+            static_cast<Hash>(weaponHash),
+            TRUE,
+            0,
+            FALSE,
+            FALSE,
+            0
+        );
+
+        Hash ammoType =
+            WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(
+                ped,
+                static_cast<Hash>(weaponHash)
+            );
+        int maxAmmo = 0;
+        if (WEAPON::GET_MAX_AMMO(
+                ped,
+                reinterpret_cast<Any>(&maxAmmo),
+                static_cast<Hash>(weaponHash))) {
+            WEAPON::SET_PED_AMMO_BY_TYPE(
+                ped,
+                ammoType,
+                maxAmmo > 0 ? maxAmmo : 9999,
+                0
+            );
+        }
         return true;
     }
 
