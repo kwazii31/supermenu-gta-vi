@@ -1238,161 +1238,14 @@ void menuKeyHandler(
                 ? "Super Menu: opened"
                 : "Super Menu: closed"
         );
-
-        return;
-    }
-
-    if (key == VK_GAMEPAD_VIEW) {
-        g_viewHeld = !isUpNow;
-        if (!isUpNow && g_yHeld)
-            g_menuOpen = !g_menuOpen;
-        return;
-    }
-
-    if (key == VK_GAMEPAD_MENU) {
-        if (!isUpNow && !wasDownBefore)
-            g_menuOpen = !g_menuOpen;
         return;
     }
 
     if (!g_menuOpen) return;
-
-    const bool up = key == KEY_UP || key == VK_NUMPAD8 || key == VK_GAMEPAD_DPAD_UP;
-    const bool down = key == KEY_DOWN || key == VK_NUMPAD2 || key == VK_GAMEPAD_DPAD_DOWN;
-    const bool left = key == VK_GAMEPAD_DPAD_LEFT;
-    const bool right = key == VK_GAMEPAD_DPAD_RIGHT;
-    const bool select = key == KEY_SELECT || key == VK_NUMPAD5 || key == VK_GAMEPAD_A;
-    const bool back = key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0 || key == VK_GAMEPAD_B;
-
-    if (up || down) {
-        bool& held = up ? g_navUpHeld : g_navDownHeld;
-        held = !isUpNow;
-        if (!isUpNow && !wasDownBefore) {
-            if (up) g_pressUp = true;
-            if (down) g_pressDown = true;
-        }
-        return;
-    }
-
-    if (left) {
-        if (isUpNow || wasDownBefore)
-            return;
-        if (tabs[g_tab].player) {
-            g_playerCategory = (g_playerCategory + 6) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressLeft = true;
-        }
-        return;
-    }
-
-    if (right) {
-        if (isUpNow || wasDownBefore)
-            return;
-        if (tabs[g_tab].player) {
-            g_playerCategory = (g_playerCategory + 1) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressRight = true;
-        }
-        return;
-    }
-
     if (isUpNow || wasDownBefore)
         return;
 
-    if (key == VK_GAMEPAD_LEFT_SHOULDER) {
-        g_pressLeft = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_RIGHT_SHOULDER) {
-        g_pressRight = true;
-        return;
-    }
-    if (key == KEY_LEFT) {
-        if (tabs[g_tab].player) {
-            g_playerCategory = (g_playerCategory + 6) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressLeft = true;
-        }
-        return;
-    }
-    if (key == KEY_RIGHT) {
-        if (tabs[g_tab].player) {
-            g_playerCategory = (g_playerCategory + 1) % 7;
-            g_pressSearch = true;
-        } else {
-            g_pressRight = true;
-        }
-        return;
-    }
-    if (key == VK_PRIOR) {
-        g_pressLeft = true;
-        return;
-    }
-    if (key == VK_NEXT) {
-        g_pressRight = true;
-        return;
-    }
-
-    if (back) {
-        if (g_searchMode && key == VK_BACK) {
-            if (!g_searchQuery.empty())
-                g_searchQuery.pop_back();
-            g_pressSearch = true;
-        } else if (g_searchMode) {
-            g_searchMode = false;
-            g_searchQuery.clear();
-            g_pressSearch = true;
-        } else if (!g_submenuPrefix.empty()) {
-            g_submenuStack.pop_back();
-            g_submenuPrefix = g_submenuStack.empty()
-                ? std::string{}
-                : g_submenuStack.back();
-            g_menuDirty = true;
-            g_selected = g_categoryCursor[g_tab];
-            g_scroll = g_categoryScroll[g_tab];
-        } else {
-            g_menuOpen = false;
-            g_favoritesOnly = false;
-        }
-        return;
-    }
-
-    if (select) {
-        g_pressSelect = true;
-        return;
-    }
-
-    if (key == VK_GAMEPAD_X || key == KEY_FAVORITE) {
-        g_pressFavorite = true;
-        return;
-    }
-
-    if (key == VK_GAMEPAD_Y) {
-        g_yHeld = !isUpNow;
-        if (!isUpNow && g_viewHeld) {
-            g_menuOpen = !g_menuOpen;
-            g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
-            g_menuDirty = g_menuOpen;
-            return;
-        }
-        if (isUpNow || wasDownBefore)
-            return;
-        g_searchMode = !g_searchMode;
-        g_searchQuery.clear();
-        g_pressSearch = true;
-        return;
-    }
-
-    if (key == KEY_SEARCH) {
-        g_searchMode = !g_searchMode;
-        g_searchQuery.clear();
-        g_pressSearch = true;
-        return;
-    }
-
+    // Search typing / controls
     if (g_searchMode) {
         if (key == VK_BACK) {
             if (!g_searchQuery.empty())
@@ -1413,36 +1266,84 @@ void menuKeyHandler(
         return;
     }
 
-    if (key == KEY_CATEGORY_PREV) {
-        if (tabs[g_tab].player)
-            g_playerCategory =
-                (g_playerCategory + 6) % 7;
-        g_pressSearch = true;
+    // Back
+    if (key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0) {
+        if (!g_submenuPrefix.empty()) {
+            g_submenuStack.pop_back();
+            g_submenuPrefix = g_submenuStack.empty()
+                ? std::string{}
+                : g_submenuStack.back();
+            g_menuDirty = true;
+            g_selected = g_categoryCursor[g_tab];
+            g_scroll = g_categoryScroll[g_tab];
+        } else {
+            g_menuOpen = false;
+        }
         return;
     }
 
-    if (key == KEY_CATEGORY_NEXT) {
-        if (tabs[g_tab].player)
-            g_playerCategory =
-                (g_playerCategory + 1) % 7;
-        g_pressSearch = true;
+    // Up/down: select rows
+    if (key == KEY_UP || key == VK_NUMPAD8) {
+        g_pressUp = true;
+        return;
+    }
+    if (key == KEY_DOWN || key == VK_NUMPAD2) {
+        g_pressDown = true;
         return;
     }
 
+    // Left/right: main tabs. Player subcategories use PageUp/PageDown.
+    if (key == KEY_LEFT) {
+        g_pressLeft = true;
+        return;
+    }
+    if (key == KEY_RIGHT) {
+        g_pressRight = true;
+        return;
+    }
+
+    // PageUp/PageDown: Player subcategories
+    if (key == VK_PRIOR && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 6) % 7;
+        g_pressSearch = true;
+        return;
+    }
+    if (key == VK_NEXT && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 1) % 7;
+        g_pressSearch = true;
+        return;
+    }
+    if (key == VK_PRIOR) {
+        g_pressLeft = true;
+        return;
+    }
+    if (key == VK_NEXT) {
+        g_pressRight = true;
+        return;
+    }
+
+    // Enter: activate
+    if (key == KEY_SELECT || key == VK_NUMPAD5) {
+        g_pressSelect = true;
+        return;
+    }
+
+    // Search / favorites
+    if (key == KEY_SEARCH) {
+        g_searchMode = !g_searchMode;
+        g_searchQuery.clear();
+        g_pressSearch = true;
+        return;
+    }
     if (key == KEY_FAVORITES_VIEW) {
         g_favoritesOnly = !g_favoritesOnly;
         g_pressSearch = true;
         return;
     }
-
-    if (key == KEY_UP) g_pressUp = true;
-    if (key == KEY_DOWN) g_pressDown = true;
-    if (key == VK_GAMEPAD_LEFT_SHOULDER)
-        g_pressLeft = true;
-    if (key == VK_GAMEPAD_RIGHT_SHOULDER)
-        g_pressRight = true;
-    if (key == KEY_SELECT) g_pressSelect = true;
-    if (key == KEY_FAVORITE) g_pressFavorite = true;
+    if (key == KEY_FAVORITE) {
+        g_pressFavorite = true;
+        return;
+    }
 }
 
 void changeTab(int direction) {
