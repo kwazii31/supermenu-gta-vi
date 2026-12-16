@@ -108,8 +108,8 @@ std::string g_searchQuery;
 std::unordered_set<std::string> g_favorites;
 std::vector<size_t> g_playerItems;
 std::vector<supermenu::Feature*> g_registryItems;
-std::vector<int> g_categoryCursor(9, 0);
-std::vector<int> g_categoryScroll(9, 0);
+std::vector<int> g_categoryCursor(16, 0);
+std::vector<int> g_categoryScroll(16, 0);
 std::vector<std::string> g_submenuStack;
 std::vector<std::string> g_recentFeatureIds;
 std::vector<std::string> g_searchHistory;
@@ -1001,7 +1001,6 @@ void rebuildRegistryItems(const Tab& tab) {
 
                     if (feature->id.rfind(g_submenuPrefix, 0) != 0)
                         return true;
-
                     const std::string rest =
                         feature->id.substr(g_submenuPrefix.size());
                     return rest.find('.') != std::string::npos;
@@ -1862,8 +1861,6 @@ void drawMenu() {
 
     const int itemCount = currentItemCount(tab);
     int visible = std::min(VISIBLE, itemCount);
-
-    if (visible <= 0) return;
 
     const float selectedLocal =
         float(std::clamp(
