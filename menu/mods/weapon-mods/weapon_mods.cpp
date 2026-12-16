@@ -171,14 +171,14 @@ void registerWeaponMods() {
     r.add(makeSubmenu(
         "weapon.spawner",
         "Weapon Spawner",
-        "Browse weapon categories and give verified loadouts.",
+        "Give verified ranged weapons and loadouts. Melee/tools are loadout-managed.",
         Category::Weapons,
         "weapon.spawner."
     ));
     const char* weaponCategories[] = {
         "Loadouts", "Pistols", "Revolvers", "SMGs",
         "Shotguns", "Rifles & MGs", "Snipers",
-        "Heavy & Special", "Throwables", "Melee", "Tools & Other"
+        "Heavy & Special", "Throwables"
     };
     for (const char* category : weaponCategories) {
         const std::string slug = weaponCategorySlug(category);
@@ -258,9 +258,14 @@ void registerWeaponMods() {
 
     std::vector<WeaponCatalogEntry> sortedWeapons;
     for (const WeaponCatalogEntry& entry : weaponCatalog) {
-        if (!isNonWeaponTextEntry(entry.name) &&
-            WEAPON::IS_WEAPON_VALID(entry.hash))
-            sortedWeapons.push_back(entry);
+        if (isNonWeaponTextEntry(entry.name) ||
+            !WEAPON::IS_WEAPON_VALID(entry.hash))
+            continue;
+        const char* group = weaponGroup(entry.name);
+        if (std::string(group) == "Melee" ||
+            std::string(group) == "Tools & Other")
+            continue;
+        sortedWeapons.push_back(entry);
     }
     std::stable_sort(
         sortedWeapons.begin(),

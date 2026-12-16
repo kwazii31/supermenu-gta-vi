@@ -306,6 +306,9 @@ public:
         if (!ped.valid() || !WEAPON::IS_WEAPON_VALID(weaponHash))
             return false;
 
+        if (WEAPON::IS_WEAPON_MELEE_WEAPON(weaponHash))
+            return false;
+
         if (getGameVersion() != kKnownBuild)
             return false;
 
