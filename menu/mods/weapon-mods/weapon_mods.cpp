@@ -256,32 +256,18 @@ void registerWeaponMods() {
             return true;
         }));
 
-    static const WeaponCatalogEntry verifiedWeapons[] = {
-        { "Klose K17", 0x5875B5DCu },
-        { "Kozlov KZ-59", 0x5DD5E66Du },
-        { "Arras Bullhead", 0x9C7767FEu },
-        { "Duke 556", 0x298D4E30u },
-        { "Scorpio Akulus", 0xA96D4140u },
-        { "Girardi AZ1200", 0x2E40179Cu },
-        { "Vom Feuer VF5", 0x9B877501u },
-        { "Fairview FF-50", 0xF6F083A9u },
-        { "Hillinger M306", 0xACBF3E81u },
-        { "AdB M350", 0xD1882243u },
-        { "Hauners H-AT", 0x1FEF3CBDu },
-        { "Wortham WCR1", 0x40C2BFB8u },
-        { "Combat Knife", 0x4969611Cu },
-        { "Machete", 0xED6E6008u },
-        { "Hunting Knife", 0x6B992EEEu },
-        { "Frag Grenade", 0xC24E18BFu },
-        { "Molotov", 0x517AB3F0u },
-        { "Sticky Bomb", 0x25EAE03Cu },
-        { "Sledgehammer", 0x027DF103u }
-    };
-    std::vector<WeaponCatalogEntry> sortedWeapons(
-        verifiedWeapons,
-        verifiedWeapons +
-            sizeof(verifiedWeapons) / sizeof(verifiedWeapons[0])
-    );
+    std::vector<WeaponCatalogEntry> sortedWeapons;
+    for (const WeaponCatalogEntry& entry : weaponCatalog) {
+        if (isNonWeaponTextEntry(entry.name))
+            continue;
+        if (!WEAPON::IS_WEAPON_VALID(entry.hash))
+            continue;
+        const char* group = weaponGroup(entry.name);
+        if (std::string(group) == "Melee" ||
+            std::string(group) == "Tools & Other")
+            continue;
+        sortedWeapons.push_back(entry);
+    }
     std::stable_sort(
         sortedWeapons.begin(),
         sortedWeapons.end(),
