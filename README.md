@@ -12,6 +12,8 @@ built around the ViceHook SDK.
 - Backspace/B submenu and menu back navigation
 - Custom menu presets, colors, sizes, shapes, and top artwork
 - Catalog and search support for players, vehicles, weapons, and NPCs
+- Vehicle spawner sorted by category, then name
+- Weapon catalog grouped and alphabetically sorted
 - Category cursor and scroll memory
 - Nested submenu stack with Backspace/B navigation
 - Universal registry search with exact-match ranking

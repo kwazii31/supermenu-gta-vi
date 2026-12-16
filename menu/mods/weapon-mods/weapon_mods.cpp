@@ -4,6 +4,10 @@
 #include "../../spawners/weapons_catalog.h"
 #include "../../../../vicemenu/sdk/inc/natives.h"
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 namespace supermenu {
 
 namespace {
@@ -128,15 +132,52 @@ void registerWeaponMods() {
             return true;
         }));
 
-    for (const WeaponCatalogEntry& entry : weaponCatalog) {
+    std::vector<WeaponCatalogEntry> sortedWeapons(
+        weaponCatalog,
+        weaponCatalog +
+            sizeof(weaponCatalog) / sizeof(weaponCatalog[0])
+    );
+    std::stable_sort(
+        sortedWeapons.begin(),
+        sortedWeapons.end(),
+        [](const WeaponCatalogEntry& left,
+           const WeaponCatalogEntry& right) {
+            const char* leftGroup = weaponGroup(left.name);
+            const char* rightGroup = weaponGroup(right.name);
+            if (std::string(leftGroup) != std::string(rightGroup))
+                return std::string(leftGroup) <
+                       std::string(rightGroup);
+            return std::string(left.name) <
+                   std::string(right.name);
+        }
+    );
+    for (const WeaponCatalogEntry& entry : sortedWeapons) {
         r.add(makeGroupedAction(
             std::string("weapon.spawner.catalog.") +
                 std::to_string(entry.hash),
             entry.name,
-            "Inventory item catalog; unavailable until the async "
-            "give task is exposed safely by the active SDK.",
+            "Select this inventory weapon/item by its verified hash.",
             weaponGroup(entry.name),
-            Category::Weapons
+            Category::Weapons,
+            [hash = entry.hash] {
+                Ped ped =
+                    PLAYER::GET_PLAYER_PED(
+                        PLAYER::GET_PLAYER_INDEX()
+                    );
+                if (!ped.valid())
+                    return false;
+                WEAPON::SET_CURRENT_PED_WEAPON(
+                    ped,
+                    static_cast<Hash>(hash),
+                    TRUE,
+                    -1,
+                    TRUE,
+                    TRUE,
+                    -1
+                );
+                WEAPON::SET_AMMO_IN_CLIP(ped, hash, 100);
+                return true;
+            }
         ));
     }
 

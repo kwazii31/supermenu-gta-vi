@@ -4,6 +4,29 @@
 #include "../../spawners/vehicles_catalog.h"
 #include "../../../../vicemenu/sdk/inc/natives.h"
 
+#include <algorithm>
+#include <array>
+#include <vector>
+
+namespace {
+int vehicleCategoryRank(const char* category) {
+    const std::string value = category;
+    if (value == "Super") return 0;
+    if (value == "Sports") return 1;
+    if (value == "Sports Classics") return 2;
+    if (value == "Muscle") return 3;
+    if (value == "Coupes & Sedans") return 4;
+    if (value == "SUVs & Pickups") return 5;
+    if (value == "Off-Road") return 6;
+    if (value == "Motorcycles & Bicycles") return 7;
+    if (value == "Emergency & Military") return 8;
+    if (value == "Helicopters") return 9;
+    if (value == "Planes") return 10;
+    if (value == "Boats") return 11;
+    return 12;
+}
+}
+
 namespace supermenu {
 
 void registerVehicleMods() {
@@ -292,7 +315,27 @@ void registerVehicleMods() {
                 0xBF0A70C52349C98Full
             );
         }));
-    for (const VehicleCatalogEntry& entry : vehicleCatalog) {
+    std::vector<VehicleCatalogEntry> sortedVehicles(
+        vehicleCatalog,
+        vehicleCatalog +
+            sizeof(vehicleCatalog) / sizeof(vehicleCatalog[0])
+    );
+    std::stable_sort(
+        sortedVehicles.begin(),
+        sortedVehicles.end(),
+        [](const VehicleCatalogEntry& left,
+           const VehicleCatalogEntry& right) {
+            const int leftRank =
+                vehicleCategoryRank(left.category);
+            const int rightRank =
+                vehicleCategoryRank(right.category);
+            if (leftRank != rightRank)
+                return leftRank < rightRank;
+            return std::string(left.name) <
+                   std::string(right.name);
+        }
+    );
+    for (const VehicleCatalogEntry& entry : sortedVehicles) {
         r.add(makeGroupedAction(
             std::string("vehicle.spawner.catalog.") +
                 std::to_string(entry.key),
