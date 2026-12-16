@@ -45,7 +45,7 @@ constexpr DWORD KEY_CATEGORY_PREV = VK_PRIOR;
 constexpr DWORD KEY_CATEGORY_NEXT = VK_NEXT;
 
 constexpr float RUN_MULTIPLIER = 10.f;
-constexpr int MAX_VISIBLE = 10;
+constexpr int MAX_VISIBLE = 12;
 
 constexpr float MENU_X = 0.665f;
 constexpr float MENU_Y = 0.065f;
@@ -1868,328 +1868,155 @@ void drawMenu() {
         ));
 
     // ========================================================
-    // LAYOUT
+    // LAYOUT (Menyoo-style)
     // ========================================================
 
     const supermenu::MenuAppearance& appearance =
         supermenu::menuAppearance();
     const float scale = appearance.size;
-    const float x =
-        (MENU_X + (1.f - g_menuOpenAnim) * 0.008f)
-        + (0.475f * (1.f - scale)) * 0.5f;
-    const float y = MENU_Y;
-    const float w = (MENU_W + 0.045f) * scale;
+    const float w = 0.275f * scale;
+    const float x = (0.975f - w) + (1.f - g_menuOpenAnim) * 0.010f;
+    const float y = 0.060f;
 
-    constexpr float HEADER_H = 0.060f;
-    constexpr float TAB_H = 0.030f;
-    constexpr float ROW_H = 0.034f;
-    constexpr float DESC_H = 0.044f;
-    constexpr float FOOTER_H = 0.032f;
+    constexpr float HEADER_H = 0.056f;
+    constexpr float SUB_H    = 0.026f;
+    constexpr float ROW_H    = 0.030f;
+    constexpr float FOOTER_H = 0.024f;
+    constexpr float DESC_GAP = 0.003f;
+    constexpr float DESC_H   = 0.028f;
 
-    const float contentY = y + HEADER_H + TAB_H;
-
-    const float totalH =
-        HEADER_H + TAB_H +
-        ROW_H * visible +
-        DESC_H + FOOTER_H;
+    const float subY    = y + HEADER_H;
+    const float rowsY   = subY + SUB_H;
+    const float listH   = ROW_H * visible;
+    const float footerY = rowsY + listH;
+    const float descY   = footerY + FOOTER_H + DESC_GAP;
+    const float totalH  = HEADER_H + SUB_H + listH + FOOTER_H;
 
     // ========================================================
     // COLORS
     // ========================================================
 
-    constexpr uint32_t BG       = 0x111018F3;
-    constexpr uint32_t PANEL    = 0x1A1722E8;
-    constexpr uint32_t PANEL2   = 0x241D31F0;
-    const uint32_t PINK = menuAccentColor();
-    constexpr uint32_t PURPLE   = 0xA855F7FF;
-    constexpr uint32_t TURQUOISE= 0x43E3D3FF;
-    constexpr uint32_t ORANGE   = 0xFF9B57FF;
-    constexpr uint32_t WHITE    = 0xFFF6FBFF;
-    constexpr uint32_t TEXT     = 0xE8E2EEFF;
-    constexpr uint32_t MUTED    = 0x9B92AAFF;
-    constexpr uint32_t GREEN    = 0x55E6B7FF;
-    constexpr uint32_t BORDER   = 0xA855F733;
-    const uint32_t RED = PINK;
+    const uint32_t ACCENT   = (appearance.preset == 0)
+        ? 0x46D2E6FFu
+        : menuAccentColor();
+    constexpr uint32_t BG       = 0x08080AE8;
+    constexpr uint32_t SUB_BG   = 0x121216F4;
+    constexpr uint32_t SEL_BG   = 0xEAEAEAF5;
+    constexpr uint32_t SEL_TEXT = 0x101014FF;
+    constexpr uint32_t WHITE    = 0xFFFFFFFF;
+    constexpr uint32_t TEXT     = 0xF0F0F4FF;
+    constexpr uint32_t MUTED    = 0x9A9AA6FF;
+    constexpr uint32_t ON_COL   = 0x4CE67CFF;
+    constexpr uint32_t OFF_COL  = 0xE05555FF;
+
+    // Outer subtle border frame
+    drawRect(x - 0.0015f, y - 0.0015f, w + 0.003f, totalH + 0.003f, 0x000000D0);
+    drawRect(x, y, w, totalH, BG);
 
     // ========================================================
-    // MAIN PANEL
+    // HEADER BANNER
     // ========================================================
 
-    roundedRect(
-        x - 0.004f,
-        y - 0.004f,
-        w + 0.008f,
-        totalH + 0.008f,
-        0x050609AA
-    );
+    drawRect(x, y, w, HEADER_H, ACCENT);
+    drawRect(x, y + HEADER_H - 0.002f, w, 0.002f, 0x00000044);
 
-    roundedRect(
-        x, y, w, totalH, BG
-    );
-
-    if (appearance.shape == 1) {
-        roundedRect(x - 0.002f, y - 0.002f, w * 0.20f, 0.008f, PINK);
-        roundedRect(x + w * 0.80f, y - 0.002f, w * 0.20f, 0.008f, PINK);
-    } else if (appearance.shape == 2) {
-        drawRect(x - 0.006f, y - 0.006f, 0.012f, 0.012f, PINK);
-        drawRect(x + w - 0.006f, y - 0.006f, 0.012f, 0.012f, PINK);
-        drawRect(x - 0.006f, y + totalH - 0.006f, 0.012f, 0.012f, PINK);
-        drawRect(x + w - 0.006f, y + totalH - 0.006f, 0.012f, 0.012f, PINK);
+    std::string titleText = tabs[g_tab].name;
+    if (g_searchMode) {
+        titleText = "SEARCH";
+    } else if (!g_submenuStack.empty()) {
+        for (supermenu::Feature& feature : supermenu::registry().all()) {
+            if (feature.submenuPrefix == g_submenuStack.back()) {
+                titleText = feature.name;
+                break;
+            }
+        }
     }
 
-    // Menyoo-style title bar.
-    roundedRect(
-        x, y + 0.004f,
-        w, HEADER_H,
-        PINK
-    );
-
-    // ========================================================
-    // HEADER
-    // ========================================================
-
     drawText(
-        "SUPERMENU",
+        titleText.c_str(),
         x + w * 0.5f,
-        y + 0.018f,
-        0.018f,
-        WHITE, 1
-    );
-
-    char headerMeta[48];
-    snprintf(
-        headerMeta,
-        sizeof(headerMeta),
-        "%02d / %02d",
-        g_tab + 1,
-        TAB_COUNT
-    );
-    drawText(
-        headerMeta,
-        x + w - 0.012f,
-        y + 0.013f,
-        0.008f,
-        WHITE, 2
-    );
-
-    // ========================================================
-    // CATEGORY STRIP
-    // ========================================================
-    const float tabY = y + HEADER_H;
-    roundedRect(
-        x,
-        tabY,
-        w,
-        TAB_H,
-        0x1A1719F8
-    );
-    drawText(
-        tabs[g_tab].name,
-        x + 0.012f,
-        tabY + 0.010f,
-        0.010f,
+        y + 0.014f,
+        0.022f,
         WHITE,
+        1
+    );
+
+    // ========================================================
+    // SUBHEADER / BREADCRUMB BAR
+    // ========================================================
+
+    drawRect(x, subY, w, SUB_H, SUB_BG);
+
+    char breadcrumb[128];
+    if (g_searchMode) {
+        snprintf(breadcrumb, sizeof(breadcrumb), "SEARCH: %s_", g_searchQuery.c_str());
+    } else if (g_favoritesOnly) {
+        snprintf(breadcrumb, sizeof(breadcrumb), "%s  >  FAVORITES", tab.name);
+    } else if (tab.player) {
+        snprintf(
+            breadcrumb,
+            sizeof(breadcrumb),
+            "PLAYER  >  %s",
+            player_mods::categoryName(static_cast<player_mods::Category>(g_playerCategory))
+        );
+    } else if (!g_submenuStack.empty()) {
+        snprintf(breadcrumb, sizeof(breadcrumb), "%s  >  %s", tab.name, titleText.c_str());
+    } else {
+        snprintf(breadcrumb, sizeof(breadcrumb), "%02d  %s", g_tab + 1, tab.name);
+    }
+
+    drawText(
+        breadcrumb,
+        x + 0.008f,
+        subY + 0.006f,
+        0.0095f,
+        ACCENT,
         0
     );
+
+    char countText[32];
+    snprintf(countText, sizeof(countText), "%d / %d", g_selected + 1, itemCount);
     drawText(
-        "LB <  > RB",
-        x + w - 0.012f,
-        tabY + 0.010f,
-        0.0075f,
+        countText,
+        x + w - 0.008f,
+        subY + 0.006f,
+        0.0095f,
         MUTED,
         2
     );
 
     // ========================================================
-    // CONTENT HEADER
+    // HIGHLIGHTED ROW (exact alignment)
     // ========================================================
 
-    char breadcrumb[128];
-    if (g_searchMode) {
-        snprintf(breadcrumb, sizeof(breadcrumb), "UNIVERSAL SEARCH");
-    } else if (tab.player) {
-        snprintf(
-            breadcrumb, sizeof(breadcrumb),
-            "%s",
-            g_searchMode
-                ? "SEARCH"
-                : player_mods::categoryName(
-                    static_cast<player_mods::Category>(
-                        g_playerCategory
-                    )
-                )
-        );
-    } else if (!g_submenuStack.empty()) {
-        std::string submenuName = "SUBMENU";
-        for (supermenu::Feature& feature :
-             supermenu::registry().all()) {
-            if (feature.submenuPrefix == g_submenuStack.back())
-                submenuName = feature.name;
-        }
-        snprintf(
-            breadcrumb, sizeof(breadcrumb),
-            "%s / %s",
-            tab.name,
-            submenuName.c_str()
-        );
-    } else {
-        snprintf(breadcrumb, sizeof(breadcrumb), "%s", tab.name);
-    }
-
-    drawText(
-        breadcrumb,
-        x + 0.020f,
-        contentY + 0.006f,
-        0.012f,
-        WHITE, 0
-    );
-
-    char countText[32];
-
-    snprintf(
-        countText,
-        sizeof(countText),
-        "%02d FEATURES",
-        itemCount
-    );
-
-    drawText(
-        countText,
-        x + w - 0.018f,
-        contentY + 0.008f,
-        0.008f,
-        MUTED, 2
-    );
-
-    if ((tab.player || tab.registry) &&
-        (g_searchMode || g_favoritesOnly)) {
-        char filterText[64];
-
-        if (g_searchMode) {
-            snprintf(
-                filterText,
-                sizeof(filterText),
-                "SEARCH: %s_",
-                g_searchQuery.c_str()
-            );
-        } else {
-            snprintf(
-                filterText,
-                sizeof(filterText),
-                "FAVORITES ONLY"
-            );
-        }
-
-        drawText(
-            filterText,
-            x + w / 2.f,
-            contentY + 0.007f,
-            0.008f,
-            RED, 1
-        );
-    }
-
-    // ========================================================
-    // SELECTED ROW ANIMATION
-    // ========================================================
-
-    const float rowsY = contentY + 0.024f;
-
-    const float selectedY =
-        rowsY + selectedLocal * ROW_H;
-
-    // Selection background.
-
-    roundedRect(
-        x + 0.012f,
-        selectedY,
-        w - 0.024f,
-        ROW_H - 0.004f,
-        withPulse(PINK, 0.82f)
-    );
-
-    roundedRect(
-        x + 0.012f,
-        selectedY + 0.004f,
-        0.006f,
-        ROW_H - 0.012f,
-        WHITE
-    );
+    const float selectedY = rowsY + selectedLocal * ROW_H;
+    drawRect(x, selectedY, w, ROW_H, SEL_BG);
 
     // ========================================================
     // MOD LIST
     // ========================================================
 
     for (int i = 0; i < visible; ++i) {
-
-        int index = i + g_scroll;
-
+        const int index = i + g_scroll;
         if (index >= itemCount)
             break;
 
         Mod* legacyMod =
-            (tab.player || tab.registry)
-                ? nullptr
-                : &tab.mods[index];
+            (tab.player || tab.registry) ? nullptr : &tab.mods[index];
 
-        float rowY = rowsY + i * ROW_H;
-
-        bool selected = index == g_selected;
-
-        // Row divider.
-
-        roundedRect(
-            x + 0.025f,
-            rowY + ROW_H - 0.002f,
-            w - 0.050f,
-            0.0008f,
-            0x5A5A6040
-        );
-
-        // Mod name.
+        const float rowY = rowsY + i * ROW_H;
+        const bool selected = index == g_selected;
+        const uint32_t rowTextCol = selected ? SEL_TEXT : TEXT;
+        const uint32_t rowMutedCol = selected ? 0x3A3A44FF : MUTED;
 
         drawText(
             currentItemName(tab, index),
-            x + 0.032f,
-            rowY + 0.010f,
+            x + 0.009f,
+            rowY + 0.0075f,
             0.0115f,
-            selected ? WHITE : TEXT,
+            rowTextCol,
             0
         );
-
-        if (tab.registry &&
-            !g_registryItems[index]->group.empty()) {
-            drawText(
-                g_registryItems[index]->group.c_str(),
-                x + w - 0.150f,
-                rowY + 0.011f,
-                0.007f,
-                selected ? PURPLE : MUTED,
-                2
-            );
-        }
-
-        if (tab.registry &&
-            g_registryItems[index]->type ==
-                supermenu::FeatureType::Slider) {
-            char valueText[24];
-            snprintf(
-                valueText,
-                sizeof(valueText),
-                "%.2f",
-                g_registryItems[index]->value
-            );
-            drawText(
-                valueText,
-                x + w - 0.080f,
-                rowY + 0.017f,
-                0.010f,
-                selected ? RED : MUTED,
-                2
-            );
-        }
-
-        // Status.
 
         bool enabled = false;
         const bool isToggle =
@@ -2197,212 +2024,71 @@ void drawMenu() {
                 ? currentItemToggle(tab, index, enabled)
                 : tab.player
                     ? currentItemToggle(tab, index, enabled)
-                    : legacyMod->type == ModType::Toggle &&
-                      legacyMod->state;
+                    : legacyMod->type == ModType::Toggle && legacyMod->state;
 
         if (!tab.player && !tab.registry && isToggle)
             enabled = *legacyMod->state;
 
+        const bool isSubmenu =
+            tab.registry && !g_registryItems[index]->submenuPrefix.empty();
+        const bool isSlider =
+            tab.registry && g_registryItems[index]->type == supermenu::FeatureType::Slider;
+
         if (!currentItemAvailable(tab, index)) {
-            drawText(
-                "N/A",
-                x + w - 0.028f,
-                rowY + 0.017f,
-                0.010f,
-                RED,
-                1
-            );
+            drawText("N/A", x + w - 0.009f, rowY + 0.008f, 0.0095f, OFF_COL, 2);
         } else if (isToggle) {
-
-            const float pillW = 0.046f;
-            const float pillH = 0.025f;
-
-            float pillX = x + w - 0.068f;
-
-            roundedRect(
-                pillX,
-                rowY + 0.012f,
-                pillW,
-                pillH,
-                enabled
-                    ? withPulse(
-                        0x183F42F0,
-                        0.88f + 0.12f * std::sin(pulse * 3.f)
-                    )
-                    : PANEL2
-            );
-
+            const float dotSize = 0.011f;
+            const float dotX = x + w - 0.020f;
+            const float dotY = rowY + (ROW_H - dotSize) * 0.5f;
+            const uint32_t dotCol = enabled ? ON_COL : OFF_COL;
+            drawRect(dotX, dotY, dotSize * 0.72f, dotSize, dotCol);
+            drawRect(dotX + 0.0015f, dotY + 0.002f, dotSize * 0.72f - 0.003f, dotSize - 0.004f,
+                     enabled ? 0x9FF5B9FF : 0xF08A8AFF);
+        } else if (isSlider) {
+            char valueText[24];
+            snprintf(valueText, sizeof(valueText), "< %.2f >", g_registryItems[index]->value);
+            drawText(valueText, x + w - 0.009f, rowY + 0.008f, 0.0095f, rowTextCol, 2);
+        } else if (isSubmenu) {
+            drawText(">", x + w - 0.009f, rowY + 0.0075f, 0.0115f, rowTextCol, 2);
+        } else if (tab.registry && !g_registryItems[index]->group.empty()) {
             drawText(
-                enabled ? "ON" : "OFF",
-                pillX + pillW / 2.f,
-                rowY + 0.019f,
-                0.010f,
-                enabled ? GREEN : MUTED,
-                1
-            );
-
-        } else {
-
-            drawText(
-                ">",
-                x + w - 0.018f,
-                rowY + 0.010f,
-                0.012f,
-                selected ? WHITE : MUTED,
+                g_registryItems[index]->group.c_str(),
+                x + w - 0.009f,
+                rowY + 0.0085f,
+                0.0085f,
+                rowMutedCol,
                 2
             );
         }
     }
 
     // ========================================================
-    // SCROLL INDICATOR
+    // FOOTER BAR (Menyoo accent strip)
     // ========================================================
 
-    if (itemCount > visible) {
-
-        float trackX = x + w - 0.006f;
-
-        float trackY = rowsY;
-
-        float trackH = ROW_H * visible;
-
-        roundedRect(
-            trackX,
-            trackY,
-            0.002f,
-            trackH,
-            PANEL2
-        );
-
-        float thumbH =
-            trackH * float(visible) / itemCount;
-
-        float maxScroll =
-            float(itemCount - visible);
-
-        float thumbY =
-            trackY +
-            (maxScroll > 0.f
-                ? float(g_scroll) / maxScroll
-                : 0.f) *
-            (trackH - thumbH);
-
-        roundedRect(
-            trackX,
-            thumbY,
-            0.002f,
-            thumbH,
-            RED
-        );
-    }
+    drawRect(x, footerY, w, FOOTER_H, ACCENT);
+    drawText("^ v", x + w * 0.5f, footerY + 0.0055f, 0.009f, WHITE, 1);
+    drawText(countText, x + w - 0.008f, footerY + 0.0055f, 0.009f, WHITE, 2);
 
     // ========================================================
-    // DESCRIPTION PANEL
+    // DESCRIPTION BAR
     // ========================================================
 
-    float descY = rowsY + ROW_H * visible;
-
-    roundedRect(
-        x + 0.012f,
-        descY + 0.004f,
-        w - 0.024f,
-        DESC_H - 0.006f,
-        PANEL
-    );
-    roundedRect(
-        x + 0.012f,
-        descY + 0.004f,
-        0.004f,
-        DESC_H - 0.006f,
-        TURQUOISE
-    );
-
-    if (g_selected >= 0 &&
-        g_selected < itemCount) {
-        drawText(
-            "SELECTED FEATURE",
-            x + 0.024f,
-            descY + 0.008f,
-            0.007f,
-            RED, 0
-        );
-
-        drawText(
-            currentItemName(tab, g_selected),
-            x + 0.024f,
-            descY + 0.020f,
-            0.010f,
-            WHITE, 0
-        );
-
+    if (g_selected >= 0 && g_selected < itemCount) {
+        drawRect(x, descY, w, DESC_H, SUB_BG);
+        drawRect(x, descY, 0.0025f, DESC_H, ACCENT);
         drawText(
             currentItemDescription(tab, g_selected),
-            x + 0.024f,
-            descY + 0.034f,
-            0.008f,
-            MUTED, 0
+            x + 0.008f,
+            descY + 0.007f,
+            0.009f,
+            TEXT,
+            0
         );
-
         if (currentItemFavorite(tab, g_selected)) {
-            drawText(
-                "FAVORITE",
-                x + w - 0.020f,
-                descY + 0.008f,
-                0.007f,
-                RED, 2
-            );
+            drawText("*", x + w - 0.008f, descY + 0.006f, 0.011f, ACCENT, 2);
         }
     }
-
-    // ========================================================
-    // FOOTER
-    // ========================================================
-
-    float footerY = descY + DESC_H;
-
-    roundedRect(
-        x + 0.012f,
-        footerY,
-        w - 0.024f,
-        0.001f,
-        BORDER
-    );
-    roundedRect(
-        x + 0.018f,
-        footerY + 0.008f,
-        0.006f,
-        0.006f,
-        withPulse(
-            TURQUOISE,
-            0.65f + 0.35f * std::sin(pulse * 4.f)
-        )
-    );
-
-    drawText(
-        "UP/DOWN  NAVIGATE",
-        x + 0.031f,
-        footerY + 0.010f,
-        0.0075f,
-        MUTED, 0
-    );
-
-    drawText(
-        "ENTER  SELECT",
-        x + w - 0.018f,
-        footerY + 0.010f,
-        0.0075f,
-        WHITE, 2
-    );
-
-    drawText(
-        tab.player
-            ? "PGUP/PGDN CATEGORY   F FAVORITE   F6 SAVED   / SEARCH   BACKSPACE BACK"
-            : "LEFT/RIGHT TAB   X FAVORITE   Y SEARCH   BACKSPACE/B BACK",
-        x + w / 2.f,
-        footerY + 0.023f,
-        0.0065f,
-        MUTED, 1
-    );
 }
 
 // ============================================================
