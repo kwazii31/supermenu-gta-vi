@@ -1,0 +1,14 @@
+.vs/
+.vscode/
+obj-check/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.asi
+*.exe
+SuperMenu.settings
+SuperMenu.outfits.txt
+

@@ -1,0 +1,905 @@
+#include "game_adapter.h"
+
+#include <algorithm>
+
+#include "../../../vicemenu/sdk/inc/main.h"
+#include "../../../vicemenu/sdk/inc/natives.h"
+
+namespace supermenu {
+
+namespace {
+
+class SdkGameAdapter final : public GameAdapter {
+public:
+    bool setPlayerInvulnerable(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::SET_ENTITY_INVINCIBLE(ped, enabled);
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(ped, !enabled);
+        return true;
+    }
+
+    bool setPlayerStaminaInfinite(bool enabled) override {
+        infiniteStamina_ = enabled;
+        return player().valid();
+    }
+
+    bool setPlayerNoRagdoll(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::SET_PED_CAN_RAGDOLL(ped, !enabled);
+        return true;
+    }
+
+    bool healPlayer() override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::SET_ENTITY_HEALTH(
+            ped, ENTITY::GET_ENTITY_MAX_HEALTH(ped, FALSE),
+            Entity{}, FALSE, FALSE
+        );
+        for (int i = 0; i < 6; ++i) {
+            const float max = PED::VI_GET_PED_VITAL_MAX(ped, i);
+            if (max > 0.f)
+                PED::VI_SET_PED_VITAL(ped, max, i);
+        }
+        return true;
+    }
+
+    bool setPlayerVisible(bool visible) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::SET_ENTITY_VISIBLE(ped, visible);
+        return true;
+    }
+
+    bool setPlayerFrozen(bool frozen) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::FREEZE_ENTITY_POSITION(ped, frozen);
+        return true;
+    }
+
+    bool setPlayerAlpha(int alpha) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::SET_ENTITY_ALPHA(ped, alpha, FALSE);
+        return true;
+    }
+
+    bool clearWanted() override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PLAYER::CLEAR_PLAYER_WANTED_LEVEL(ped);
+        return true;
+    }
+
+    bool setNeverWanted(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        neverWanted_ = enabled;
+        PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(ped, enabled);
+        PLAYER::SET_MAX_WANTED_LEVEL(enabled ? 0 : 5);
+        if (enabled)
+            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(ped);
+        return true;
+    }
+
+    bool setWantedLevel(int level) override {
+        Ped ped = player();
+        if (!ped.valid())
+            return false;
+        level = std::clamp(level, 0, 5);
+        if (level == 0) {
+            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(ped);
+            return true;
+        }
+        PLAYER::SET_MAX_WANTED_LEVEL(5);
+        PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL(ped, level);
+        return true;
+    }
+
+    bool setPoliceIgnore(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid())
+            return false;
+        PLAYER::SET_POLICE_IGNORE_PLAYER(ped, enabled);
+        return true;
+    }
+
+    bool setInfiniteAmmo(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        infiniteAmmo_ = enabled;
+        WEAPON::SET_PED_INFINITE_AMMO_CLIP(ped, enabled);
+        return true;
+    }
+
+    bool giveLoadout(int index) override {
+        static const char* loadouts[] = {
+            "LOADOUT_CHEAT_BASIC_WEAPONS",
+            "LOADOUT_CHEAT_GUNSLINGER_WEAPONS",
+            "LOADOUT_CHEAT_HEAVY_WEAPONS",
+            "LOADOUT_CHEAT_STEALTH_WEAPONS"
+        };
+        Ped ped = player();
+        if (!ped.valid() || index < 0 || index >= 4)
+            return false;
+        WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED(
+            ped,
+            joaat(loadouts[index]),
+            joaat("loadout")
+        );
+        return true;
+    }
+
+    bool setGravity(bool enabled) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::SET_PED_GRAVITY(ped, enabled);
+        ENTITY::SET_ENTITY_HAS_GRAVITY(ped, enabled);
+        return true;
+    }
+
+    bool duplicateVehicle() override {
+        Vehicle current = currentVehicle();
+        if (!current.valid()) return false;
+        const uint64_t model =
+            vh::invoke<uint64_t>(
+                0x6DEF2C9A2589560Cull, current
+            );
+        Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(current, TRUE);
+        position.x += 3.f;
+        position.y += 3.f;
+        Vehicle copy{};
+        return spawnVehicle(
+            model,
+            position,
+            ENTITY::GET_ENTITY_HEADING(current),
+            &copy
+        );
+    }
+
+    bool spawnVehicleByKey(uint64_t modelKey) override {
+        if (!vh::invoke<BOOL>(
+                0xF848F103C6D37271ull, modelKey))
+            return false;
+
+        vh::invoke<void>(
+            0x9DB903CF05D701C5ull, modelKey, TRUE
+        );
+        for (int i = 0; i < 100; ++i) {
+            if (vh::invoke<BOOL>(
+                    0x622A2E49ED7C4747ull, modelKey))
+                break;
+            WAIT(50);
+        }
+        if (!vh::invoke<BOOL>(
+                0x622A2E49ED7C4747ull, modelKey))
+            return false;
+
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(ped, TRUE);
+        Vector3 forward =
+            ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
+        position.x += forward.x * 6.f;
+        position.y += forward.y * 6.f;
+
+        float ground = position.z;
+        Vector3 normal{};
+        Vector3 probe = position;
+        probe.z = 1000.f;
+        if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(
+                probe,
+                reinterpret_cast<Any>(&ground),
+                reinterpret_cast<Any>(&normal))) {
+            position.z = ground + 0.5f;
+        }
+
+        Vehicle vehicle{};
+        const BOOL created = spawnVehicle(
+            modelKey,
+            position,
+            ENTITY::GET_ENTITY_HEADING(ped),
+            &vehicle
+        );
+        vh::invoke<void>(
+            0xD742B065B5269106ull, modelKey
+        );
+        if (!created || !vehicle.valid())
+            return false;
+
+        ENTITY::SET_ENTITY_VISIBLE(vehicle, TRUE);
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(
+            vehicle, TRUE, TRUE
+        );
+        PED::SET_PED_INTO_VEHICLE(ped, vehicle, -1);
+        return true;
+    }
+
+    bool transformPlayerByKey(uint64_t modelKey) override {
+        Ped current = player();
+        if (!current.valid())
+            return false;
+
+        if (!vh::invoke<BOOL>(
+                0xF848F103C6D37271ull, modelKey) ||
+            !vh::invoke<BOOL>(
+                0x292E82253C0F6216ull, modelKey))
+            return false;
+
+        if (!originalPlayer_.valid())
+            originalPlayer_ = current;
+
+        Vehicle currentVehicleBefore = currentVehicle();
+        Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(current, TRUE);
+        const float heading =
+            ENTITY::GET_ENTITY_HEADING(current);
+        position.z += 0.5f;
+
+        vh::invoke<void>(
+            0x9DB903CF05D701C5ull, modelKey, TRUE
+        );
+        bool loaded = false;
+        for (int i = 0; i < 160; ++i) {
+            if (vh::invoke<BOOL>(
+                    0x622A2E49ED7C4747ull, modelKey)) {
+                loaded = true;
+                break;
+            }
+            WAIT(50);
+        }
+        if (!loaded)
+            return false;
+
+        Ped replacement{};
+        if (!spawnPed(
+                modelKey, position, heading, &replacement) ||
+            !replacement.valid()) {
+            vh::invoke<void>(
+                0xD742B065B5269106ull, modelKey
+            );
+            return false;
+        }
+
+        ENTITY::SET_ENTITY_VISIBLE(replacement, TRUE);
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(
+            replacement, TRUE, TRUE
+        );
+        const BOOL changed =
+            _UNNAMED::_0x0AB768C90340657C(
+                PLAYER::GET_PLAYER_INDEX(),
+                replacement, TRUE, FALSE, FALSE
+            );
+        vh::invoke<void>(
+            0xD742B065B5269106ull, modelKey
+        );
+        if (!changed) {
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&replacement)
+            );
+            return false;
+        }
+
+        hideOriginalIfNeeded(current);
+        if (currentVehicleBefore.valid())
+            PED::SET_PED_INTO_VEHICLE(
+                replacement, currentVehicleBefore, -1
+            );
+        controlledPlayer_ = replacement;
+        return true;
+    }
+
+    bool restoreOriginalPlayer() override {
+        if (!originalPlayer_.valid() ||
+            !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
+            return false;
+
+        Ped replacement = controlledPlayer_;
+        ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(
+            originalPlayer_, TRUE, TRUE, TRUE
+        );
+        ENTITY::FREEZE_ENTITY_POSITION(
+            originalPlayer_, FALSE
+        );
+        ENTITY::SET_ENTITY_INVINCIBLE(
+            originalPlayer_, FALSE
+        );
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(
+            originalPlayer_, TRUE
+        );
+
+        const BOOL changed =
+            _UNNAMED::_0x0AB768C90340657C(
+                PLAYER::GET_PLAYER_INDEX(),
+                originalPlayer_, TRUE, FALSE, FALSE
+            );
+        if (!changed)
+            return false;
+
+        if (replacement.valid() &&
+            replacement != originalPlayer_ &&
+            ENTITY::DOES_ENTITY_EXIST(replacement)) {
+            ENTITY::SET_ENTITY_VISIBLE(replacement, FALSE);
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&replacement)
+            );
+        }
+        controlledPlayer_ = Ped{};
+        originalPlayer_ = Ped{};
+        return true;
+    }
+
+    bool animalJump() override {
+        Ped ped = player();
+        if (!ped.valid() || !ENTITY::GET_IS_ANIMAL(ped))
+            return false;
+        TASK::TASK_JUMP(ped, TRUE);
+        return true;
+    }
+
+    bool animalBark() override {
+        Ped ped = player();
+        if (!ped.valid() || !ENTITY::GET_IS_ANIMAL(ped))
+            return false;
+        TASK::TASK_BARK(ped, ped, FALSE);
+        return true;
+    }
+
+    bool animalWarn() override {
+        Ped ped = player();
+        if (!ped.valid() || !ENTITY::GET_IS_ANIMAL(ped))
+            return false;
+        TASK::TASK_COMBAT_ANIMAL_WARN(ped, ped, 1500);
+        return true;
+    }
+
+    bool animalFly() override {
+        Ped ped = player();
+        if (!ped.valid() ||
+            !ENTITY::GET_IS_ANIMAL(ped) ||
+            !ENTITY::_GET_IS_BIRD(ped))
+            return false;
+        Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(ped, TRUE);
+        Vector3 forward =
+            ENTITY::GET_ENTITY_FORWARD_VECTOR(ped);
+        position.x += forward.x * 12.f;
+        position.y += forward.y * 12.f;
+        position.z += 6.f;
+        TASK::TASK_FLY_TO_COORD(
+            ped, 8.f, position, TRUE, TRUE
+        );
+        return true;
+    }
+
+    bool startAutoDriveWaypoint() override {
+        if (!HUD::IS_WAYPOINT_ACTIVE())
+            return false;
+        autoDriveVehicle_ = currentVehicle();
+        if (!autoDriveVehicle_.valid())
+            return false;
+
+        Ped ped = player();
+        autoDrive_ = true;
+        autoDriveTarget_ = MAP::_GET_WAYPOINT_COORDS();
+        autoDriveModeCruise_ = false;
+        autoDriveLastRetry_ = GetTickCount64();
+        autoDriveRetryPosition_ =
+            ENTITY::GET_ENTITY_COORDS(autoDriveVehicle_, TRUE);
+        PED::SET_DRIVER_ABILITY(ped, 1.f);
+        issueAutoDriveTask();
+        return true;
+    }
+
+    bool startAutoDriveCruise() override {
+        autoDriveVehicle_ = currentVehicle();
+        if (!autoDriveVehicle_.valid())
+            return false;
+        Ped ped = player();
+        autoDrive_ = true;
+        autoDriveModeCruise_ = true;
+        PED::SET_DRIVER_ABILITY(ped, 1.f);
+        issueAutoDriveTask();
+        return true;
+    }
+
+    bool stopAutoDrive() override {
+        Ped ped = player();
+        autoDrive_ = false;
+        autoDriveVehicle_ = Vehicle{};
+        if (ped.valid())
+            TASK::CLEAR_PED_TASKS(ped, FALSE, FALSE);
+        return true;
+    }
+
+    bool setAutoDriveSpeed(float kilometersPerHour) override {
+        autoDriveSpeed_ = std::clamp(
+            kilometersPerHour, 30.f, 200.f
+        );
+        Ped ped = player();
+        if (autoDrive_ && ped.valid()) {
+            TASK::SET_DRIVE_TASK_CRUISE_SPEED(
+                ped, autoDriveSpeed_ / 3.6f
+            );
+        }
+        return true;
+    }
+
+    bool setAutoDriveStyle(int style) override {
+        if (style < 0 || style > 3)
+            return false;
+        autoDriveStyleIndex_ = style;
+        static constexpr int styles[] = {
+            786603,
+            786468,
+            (1074528293 | 256 | 512 | 2097152),
+            (786468 | 256 | 512 | 2097152 | 4194304)
+        };
+        static constexpr float aggression[] = {
+            0.f, 0.5f, 1.f, 1.f
+        };
+        Ped ped = player();
+        if (autoDrive_ && ped.valid()) {
+            TASK::SET_DRIVE_TASK_DRIVING_STYLE(
+                ped, styles[autoDriveStyleIndex_]
+            );
+            PED::SET_DRIVER_AGGRESSIVENESS(
+                ped, aggression[autoDriveStyleIndex_]
+            );
+            issueAutoDriveTask();
+        }
+        return true;
+    }
+
+    bool cleanPlayer() override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::CLEAR_PED_BLOOD_DAMAGE(ped);
+        PED::_SET_PED_DAMAGE_CLEANLINESS(ped, 0);
+        PED::_SET_PED_WETNESS_AMOUNT(ped, 0.f);
+        return true;
+    }
+
+    bool setPlayerPosition(float x, float y, float z) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        ENTITY::SET_ENTITY_COORDS(
+            ped, Vector3{x, y, z, 0.f},
+            FALSE, FALSE, FALSE, FALSE, -1.f
+        );
+        return true;
+    }
+
+    bool teleportWaypoint() override {
+        if (!HUD::IS_WAYPOINT_ACTIVE())
+            return false;
+        teleportDestination_ = MAP::_GET_WAYPOINT_COORDS();
+        teleportDeadline_ = GetTickCount64() + 5000;
+        teleportPending_ = true;
+        STREAMING::REQUEST_COLLISION_AT_COORD(Vector3{
+            teleportDestination_.x,
+            teleportDestination_.y,
+            800.f,
+            0.f
+        });
+        return setPlayerPosition(
+            teleportDestination_.x,
+            teleportDestination_.y,
+            800.f
+        );
+    }
+
+    bool repairVehicle() override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_FIXED(vehicle);
+        VEHICLE::SET_VEHICLE_ENGINE_HEALTH(vehicle, 1000.f);
+        VEHICLE::SET_VEHICLE_BODY_HEALTH(vehicle, 1000.f);
+        VEHICLE::SET_VEHICLE_PETROL_TANK_HEALTH(vehicle, 1000.f);
+        return true;
+    }
+
+    bool cleanVehicle() override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_DIRT_LEVEL(vehicle, 0.f);
+        return true;
+    }
+
+    bool flipVehicle() override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        Vector3 position = ENTITY::GET_ENTITY_COORDS(vehicle, TRUE);
+        ENTITY::SET_ENTITY_ROTATION(
+            vehicle,
+            Vector3{0.f, 0.f, ENTITY::GET_ENTITY_HEADING(vehicle), 0.f},
+            2, TRUE
+        );
+        ENTITY::SET_ENTITY_COORDS(
+            vehicle, Vector3{position.x, position.y, position.z + 1.f, 0.f},
+            FALSE, FALSE, FALSE, FALSE, -1.f
+        );
+        return true;
+    }
+
+    bool setVehicleInvulnerable(bool enabled) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        ENTITY::SET_ENTITY_INVINCIBLE(vehicle, enabled);
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(vehicle, !enabled);
+        vehicleInvulnerable_ = enabled;
+        return true;
+    }
+
+    bool setVehicleVisible(bool visible) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        ENTITY::SET_ENTITY_VISIBLE(vehicle, visible);
+        return true;
+    }
+
+    bool setVehicleGravity(bool enabled) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_GRAVITY(vehicle, enabled);
+        return true;
+    }
+
+    bool setVehicleLocked(bool enabled) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_DOORS_LOCKED(
+            vehicle, enabled ? 2 : 0
+        );
+        return true;
+    }
+
+    bool setVehicleStrong(bool enabled) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_STRONG(vehicle, enabled);
+        VEHICLE::SET_VEHICLE_HAS_STRONG_AXLES(vehicle, enabled);
+        VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(vehicle, !enabled);
+        return true;
+    }
+
+    bool setVehicleMaxSpeed(float metersPerSecond) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_MAX_SPEED(vehicle, metersPerSecond);
+        return true;
+    }
+
+    bool setVehiclePower(float multiplier) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(
+            vehicle, multiplier
+        );
+        return true;
+    }
+
+    bool setVehicleAcceleration(float multiplier) override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid()) return false;
+        VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(
+            vehicle, multiplier
+        );
+        return true;
+    }
+
+    bool deleteCurrentVehicle() override {
+        Vehicle vehicle = currentVehicle();
+        if (!vehicle.valid() || PED::IS_PED_IN_ANY_VEHICLE(
+                player(), FALSE, FALSE, FALSE))
+            return false;
+        ENTITY::DELETE_ENTITY(
+            reinterpret_cast<Any>(&vehicle)
+        );
+        return true;
+    }
+
+    bool setPlayerMoveSpeed(float multiplier) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::SET_PED_MOVE_RATE_OVERRIDE(ped, multiplier);
+        PED::SET_PED_MAX_MOVE_BLEND_RATIO(ped, multiplier);
+        return true;
+    }
+
+    bool setPlayerWeaponDamage(float multiplier) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::SET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER(
+            ped, multiplier
+        );
+        return true;
+    }
+
+    bool setPlayerAccuracy(int accuracy) override {
+        Ped ped = player();
+        if (!ped.valid()) return false;
+        PED::SET_PED_ACCURACY(ped, accuracy);
+        return true;
+    }
+
+    bool setWeather(const std::string& weather) override {
+        MISC::SET_WEATHER_TYPE(
+            joaat(weather.c_str()), TRUE, FALSE, TRUE,
+            0.f, FALSE, FALSE
+        );
+        return true;
+    }
+
+    bool setTimeScale(float scale) override {
+        MISC::SET_TIME_SCALE(scale);
+        return true;
+    }
+
+    bool setClock(int hour, int minute) override {
+        CLOCK::SET_CLOCK_TIME(hour, minute, 0, FALSE);
+        return true;
+    }
+
+    void tick() override {
+        Ped ped = player();
+        if (!ped.valid()) return;
+        tickAutoDrive(ped);
+        if (teleportPending_) {
+            Vector3 test{
+                teleportDestination_.x,
+                teleportDestination_.y,
+                1000.f,
+                0.f
+            };
+            float ground = 0.f;
+            Vector3 normal{};
+            if (MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(
+                    test,
+                    reinterpret_cast<Any>(&ground),
+                    reinterpret_cast<Any>(&normal))) {
+                setPlayerPosition(
+                    teleportDestination_.x,
+                    teleportDestination_.y,
+                    ground + 1.f
+                );
+                teleportPending_ = false;
+            } else if (GetTickCount64() >= teleportDeadline_) {
+                setPlayerPosition(
+                    teleportDestination_.x,
+                    teleportDestination_.y,
+                    teleportDestination_.z > 1.f
+                        ? teleportDestination_.z + 1.f
+                        : 100.f
+                );
+                teleportPending_ = false;
+            }
+        }
+        if (infiniteStamina_)
+            PED::_RESTORE_PED_STAMINA(ped, 100.f);
+        if (neverWanted_) {
+            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(ped);
+            PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(ped, TRUE);
+        }
+        if (infiniteAmmo_)
+            WEAPON::SET_PED_INFINITE_AMMO_CLIP(ped, TRUE);
+        if (vehicleInvulnerable_)
+            setVehicleInvulnerable(true);
+    }
+
+    void reset() override {
+        stopAutoDrive();
+        restoreOriginalPlayer();
+        setPlayerInvulnerable(false);
+        setPlayerStaminaInfinite(false);
+        setPlayerNoRagdoll(false);
+        setPlayerVisible(true);
+        setPlayerFrozen(false);
+        setNeverWanted(false);
+        setInfiniteAmmo(false);
+        setVehicleInvulnerable(false);
+        setVehicleGravity(true);
+        setVehicleLocked(false);
+        setVehicleStrong(false);
+        setVehiclePower(0.f);
+        setVehicleAcceleration(0.f);
+        setPlayerMoveSpeed(1.f);
+        setPlayerWeaponDamage(1.f);
+        setTimeScale(1.f);
+    }
+
+private:
+    void hideOriginalIfNeeded(Ped ped) {
+        if (!ped.valid() || ped != originalPlayer_)
+            return;
+        ENTITY::SET_ENTITY_VISIBLE(ped, FALSE);
+        ENTITY::SET_ENTITY_COLLISION(
+            ped, FALSE, TRUE, FALSE
+        );
+        ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+        ENTITY::SET_ENTITY_INVINCIBLE(ped, TRUE);
+        ENTITY::SET_ENTITY_CAN_BE_DAMAGED(ped, FALSE);
+    }
+
+    static uint32_t drivingStyle(int index) {
+        static constexpr uint32_t styles[] = {
+            786603,
+            786468,
+            (1074528293u | 256u | 512u | 2097152u),
+            (786468u | 256u | 512u | 2097152u | 4194304u)
+        };
+        return styles[std::clamp(index, 0, 3)];
+    }
+
+    void issueAutoDriveTask() {
+        Ped ped = player();
+        if (!autoDrive_ || !ped.valid() ||
+            !autoDriveVehicle_.valid())
+            return;
+
+        const float speed = autoDriveSpeed_ / 3.6f;
+        const uint32_t style =
+            drivingStyle(autoDriveStyleIndex_);
+        const float aggression =
+            autoDriveStyleIndex_ == 0 ? 0.f :
+            autoDriveStyleIndex_ == 1 ? 0.5f : 1.f;
+        PED::SET_DRIVER_ABILITY(ped, 1.f);
+        PED::SET_DRIVER_AGGRESSIVENESS(ped, aggression);
+
+        if (autoDriveModeCruise_) {
+            TASK::TASK_VEHICLE_DRIVE_WANDER(
+                ped, autoDriveVehicle_, speed, style, FALSE
+            );
+            return;
+        }
+
+        Vector3 roadNode{};
+        float heading = 0.f;
+        Vector3 target = autoDriveTarget_;
+        target.z =
+            ENTITY::GET_ENTITY_COORDS(
+                autoDriveVehicle_, TRUE
+            ).z;
+
+        if (autoDriveStyleIndex_ != 3 &&
+            PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(
+                target,
+                reinterpret_cast<Any>(&roadNode),
+                reinterpret_cast<Any>(&heading),
+                1,
+                120.f,
+                FALSE)) {
+            target = roadNode;
+        }
+
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(
+            ped,
+            autoDriveVehicle_,
+            target,
+            speed,
+            1,
+            0,
+            style,
+            7.5f,
+            -1.f
+        );
+        TASK::SET_DRIVE_TASK_DRIVING_STYLE(ped, style);
+        TASK::SET_DRIVE_TASK_CRUISE_SPEED(ped, speed);
+    }
+
+    void tickAutoDrive(Ped ped) {
+        if (!autoDrive_)
+            return;
+
+        Vehicle current = PED::GET_VEHICLE_PED_IS_USING(
+            ped, FALSE
+        );
+        if (!current.valid() || current != autoDriveVehicle_) {
+            stopAutoDrive();
+            return;
+        }
+
+        if (!autoDriveModeCruise_ &&
+            HUD::IS_WAYPOINT_ACTIVE()) {
+            const Vector3 waypoint =
+                MAP::_GET_WAYPOINT_COORDS();
+            const float dx = waypoint.x - autoDriveTarget_.x;
+            const float dy = waypoint.y - autoDriveTarget_.y;
+            if ((dx * dx + dy * dy) > 25.f * 25.f) {
+                autoDriveTarget_ = waypoint;
+                issueAutoDriveTask();
+            }
+        }
+
+        if (!autoDriveModeCruise_) {
+            const Vector3 position =
+                ENTITY::GET_ENTITY_COORDS(current, TRUE);
+            const float dx =
+                position.x - autoDriveTarget_.x;
+            const float dy =
+                position.y - autoDriveTarget_.y;
+            if ((dx * dx + dy * dy) <= 15.f * 15.f) {
+                stopAutoDrive();
+                return;
+            }
+        }
+
+        const ULONGLONG now = GetTickCount64();
+        if (now - autoDriveLastRetry_ < 8000)
+            return;
+
+        const Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(current, TRUE);
+        const float dx =
+            position.x - autoDriveRetryPosition_.x;
+        const float dy =
+            position.y - autoDriveRetryPosition_.y;
+        const float distance2 = dx * dx + dy * dy;
+        autoDriveRetryPosition_ = position;
+        autoDriveLastRetry_ = now;
+
+        if (distance2 < 2.5f * 2.5f)
+            issueAutoDriveTask();
+    }
+
+    static Ped player() {
+        return PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    }
+
+    static Vehicle currentVehicle() {
+        Ped ped = player();
+        return ped.valid()
+            ? PED::GET_VEHICLE_PED_IS_USING(ped, FALSE)
+            : Vehicle{};
+    }
+
+    static uint32_t joaat(const char* value) {
+        uint32_t hash = 0;
+        for (; *value; ++value) {
+            char c = *value;
+            if (c >= 'A' && c <= 'Z')
+                c = char(c - 'A' + 'a');
+            hash += static_cast<uint8_t>(c);
+            hash += hash << 10;
+            hash ^= hash >> 6;
+        }
+        hash += hash << 3;
+        hash ^= hash >> 11;
+        hash += hash << 15;
+        return hash;
+    }
+
+    bool infiniteStamina_ = false;
+    bool infiniteAmmo_ = false;
+    bool neverWanted_ = false;
+    bool vehicleInvulnerable_ = false;
+    bool teleportPending_ = false;
+    Vector3 teleportDestination_{};
+    ULONGLONG teleportDeadline_ = 0;
+    bool autoDrive_ = false;
+    bool autoDriveModeCruise_ = false;
+    Vehicle autoDriveVehicle_{};
+    Vector3 autoDriveTarget_{};
+    Vector3 autoDriveRetryPosition_{};
+    ULONGLONG autoDriveLastRetry_ = 0;
+    float autoDriveSpeed_ = 80.f;
+    int autoDriveStyleIndex_ = 0;
+    Ped originalPlayer_{};
+    Ped controlledPlayer_{};
+};
+
+SdkGameAdapter instance;
+
+} // namespace
+
+GameAdapter& game() {
+    return instance;
+}
+
+} // namespace supermenu
