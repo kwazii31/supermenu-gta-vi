@@ -11,6 +11,8 @@ struct MenuAppearance {
     float size = 1.f;
     int preset = 0;
     int shape = 0;
+    float positionX = 0.975f;
+    float positionY = 0.055f;
     float accentRed = 1.f;
     float accentGreen = 0.36f;
     float accentBlue = 0.62f;
@@ -29,5 +31,6 @@ NavigationPreferences& navigationPreferences();
 bool setMenuPreset(int preset);
 bool setMenuSize(float size);
 bool setMenuShape(int shape);
+bool setMenuPosition(float x, float y);
 bool setMenuAccent(float red, float green, float blue);
 }

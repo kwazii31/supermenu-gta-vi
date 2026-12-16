@@ -37,8 +37,22 @@ void registerSettingsMods() {
         "Scale the complete menu from 75 to 135 percent.",
         Category::Settings, 0.75f, 1.35f,
         [](float value) { return setMenuSize(value); }));
+    r.add(makeSlider("settings.menu.position_x", "Menu Position X",
+        "Move the menu horizontally.",
+        Category::Settings, 0.02f, 0.98f,
+        [](float value) {
+            MenuAppearance& appearance = menuAppearance();
+            return setMenuPosition(value, appearance.positionY);
+        }));
+    r.add(makeSlider("settings.menu.position_y", "Menu Position Y",
+        "Move the menu vertically.",
+        Category::Settings, 0.02f, 0.75f,
+        [](float value) {
+            MenuAppearance& appearance = menuAppearance();
+            return setMenuPosition(appearance.positionX, value);
+        }));
     r.add(makeSlider("settings.menu.shape", "Menu Shape",
-        "0=Rounded, 1=Soft, 2=Angular.",
+        "0=Square, 1=Rounded, 2=Pill.",
         Category::Settings, 0.f, 2.f,
         [](float value) {
             return setMenuShape(static_cast<int>(value));

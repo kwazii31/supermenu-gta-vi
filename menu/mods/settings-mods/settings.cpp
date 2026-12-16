@@ -56,6 +56,12 @@ bool setMenuShape(int shape) {
     return true;
 }
 
+bool setMenuPosition(float x, float y) {
+    g_menuAppearance.positionX = std::clamp(x, 0.02f, 0.98f);
+    g_menuAppearance.positionY = std::clamp(y, 0.02f, 0.75f);
+    return true;
+}
+
 bool setMenuAccent(float red, float green, float blue) {
     g_menuAppearance.accentRed = std::clamp(red, 0.f, 1.f);
     g_menuAppearance.accentGreen = std::clamp(green, 0.f, 1.f);
@@ -88,7 +94,9 @@ bool saveRegistrySettings() {
            << g_menuAppearance.shape << '|'
            << g_menuAppearance.accentRed << '|'
            << g_menuAppearance.accentGreen << '|'
-           << g_menuAppearance.accentBlue << '\n';
+           << g_menuAppearance.accentBlue << '|'
+           << g_menuAppearance.positionX << '|'
+           << g_menuAppearance.positionY << '\n';
     output << "#navigation|" << g_navigationPreferences.repeatInitialMs << '|'
            << g_navigationPreferences.repeatIntervalMs << '|'
            << (g_navigationPreferences.wrapAround ? 1 : 0) << '|'
@@ -114,16 +122,20 @@ bool loadRegistrySettings() {
         if (line.rfind("#appearance|", 0) == 0) {
             std::istringstream fields(line.substr(12));
             float size = 1.f, red = 1.f, green = 0.36f, blue = 0.62f;
+            float positionX = 0.975f, positionY = 0.055f;
             int preset = 0, shape = 0;
             char separator = '|';
             fields >> size >> separator >> preset >> separator >> shape
-                   >> separator >> red >> separator >> green >> separator >> blue;
+                   >> separator >> red >> separator >> green >> separator >> blue
+                   >> separator >> positionX >> separator >> positionY;
             g_menuAppearance.size = std::clamp(size, 0.75f, 1.35f);
             g_menuAppearance.preset = std::clamp(preset, -1, 9);
             g_menuAppearance.shape = std::clamp(shape, 0, 2);
             g_menuAppearance.accentRed = std::clamp(red, 0.f, 1.f);
             g_menuAppearance.accentGreen = std::clamp(green, 0.f, 1.f);
             g_menuAppearance.accentBlue = std::clamp(blue, 0.f, 1.f);
+            g_menuAppearance.positionX = std::clamp(positionX, 0.02f, 0.98f);
+            g_menuAppearance.positionY = std::clamp(positionY, 0.02f, 0.75f);
             continue;
         }
         if (line.rfind("#navigation|", 0) == 0) {

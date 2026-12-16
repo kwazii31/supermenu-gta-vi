@@ -941,9 +941,12 @@ void rebuildPlayerItems() {
         return;
     }
 
-    g_playerItems = player_mods::getCategory(
-        static_cast<player_mods::Category>(g_playerCategory)
-    );
+    g_playerItems.clear();
+    for (size_t i = 0;
+         i < player_mods::getMods().size();
+         ++i) {
+        g_playerItems.push_back(i);
+    }
 
     if (g_favoritesOnly) {
         g_playerItems.erase(
@@ -1292,7 +1295,7 @@ void menuKeyHandler(
         return;
     }
 
-    // Left/right: main tabs. Player subcategories use PageUp/PageDown.
+    // Left/right: main tabs
     if (key == KEY_LEFT) {
         g_pressLeft = true;
         return;
@@ -1302,17 +1305,6 @@ void menuKeyHandler(
         return;
     }
 
-    // PageUp/PageDown: Player subcategories
-    if (key == VK_PRIOR && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 6) % 7;
-        g_pressSearch = true;
-        return;
-    }
-    if (key == VK_NEXT && tabs[g_tab].player) {
-        g_playerCategory = (g_playerCategory + 1) % 7;
-        g_pressSearch = true;
-        return;
-    }
     if (key == VK_PRIOR) {
         g_pressLeft = true;
         return;
@@ -1626,7 +1618,28 @@ void roundedRect(
     float w, float h,
     uint32_t color
 ) {
-    drawRect(x, y, w, h, color);
+    const int shape = supermenu::menuAppearance().shape;
+    if (shape == 0) {
+        drawRect(x, y, w, h, color);
+        return;
+    }
+
+    const float rx = shape == 2
+        ? std::min(h * 0.5f, w * 0.12f)
+        : std::min(h * 0.28f, w * 0.035f);
+    drawRect(x + rx, y, w - rx * 2.f, h, color);
+    drawRect(x, y + rx, rx, h - rx * 2.f, color);
+    drawRect(x + w - rx, y + rx, rx, h - rx * 2.f, color);
+    for (int i = 0; i < 6; ++i) {
+        const float band = rx * i / 6.f;
+        const float next = rx * (i + 1) / 6.f;
+        const float t = 1.f - (band + next) / (rx * 2.f);
+        const float inset = rx * (1.f - std::sqrt(std::max(0.f, 1.f - t * t)));
+        drawRect(x + inset, y + band, rx - inset, next - band, color);
+        drawRect(x + w - rx, y + band, rx - inset, next - band, color);
+        drawRect(x + inset, y + h - next, rx - inset, next - band, color);
+        drawRect(x + w - rx, y + h - next, rx - inset, next - band, color);
+    }
 }
 
 uint32_t withPulse(uint32_t color, float factor) {
@@ -1828,8 +1841,9 @@ void drawMenu() {
         supermenu::menuAppearance();
     const float scale = appearance.size;
     const float w = 0.275f * scale;
-    const float x = (0.975f - w) + (1.f - g_menuOpenAnim) * 0.010f;
-    const float y = 0.060f;
+    const float x = (appearance.positionX - w) +
+        (1.f - g_menuOpenAnim) * 0.010f;
+    const float y = appearance.positionY;
 
     constexpr float HEADER_H = 0.056f;
     constexpr float SUB_H    = 0.026f;
@@ -1906,12 +1920,7 @@ void drawMenu() {
     } else if (g_favoritesOnly) {
         snprintf(breadcrumb, sizeof(breadcrumb), "%s  >  FAVORITES", tab.name);
     } else if (tab.player) {
-        snprintf(
-            breadcrumb,
-            sizeof(breadcrumb),
-            "PLAYER  >  %s",
-            player_mods::categoryName(static_cast<player_mods::Category>(g_playerCategory))
-        );
+        snprintf(breadcrumb, sizeof(breadcrumb), "PLAYER  >  ALL MODS");
     } else if (!g_submenuStack.empty()) {
         snprintf(breadcrumb, sizeof(breadcrumb), "%s  >  %s", tab.name, titleText.c_str());
     } else {
