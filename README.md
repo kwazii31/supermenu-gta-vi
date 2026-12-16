@@ -19,6 +19,7 @@ built around the ViceHook SDK.
 - Universal registry search with exact-match ranking
 - Configurable navigation repeat, wraparound, animation speed, and reduced motion
 - Persistent favorites and feature values
+- Menyoo-style compact right-side menu layout
 
 ## Controls
 

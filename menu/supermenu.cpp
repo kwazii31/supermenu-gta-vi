@@ -47,9 +47,9 @@ constexpr DWORD KEY_CATEGORY_NEXT = VK_NEXT;
 constexpr float RUN_MULTIPLIER = 10.f;
 constexpr int MAX_VISIBLE = 10;
 
-constexpr float MENU_X = 0.028f;
+constexpr float MENU_X = 0.665f;
 constexpr float MENU_Y = 0.065f;
-constexpr float MENU_W = 0.38f;
+constexpr float MENU_W = 0.30f;
 
 constexpr uint32_t COL_BG       = 0x11141CF2;
 constexpr uint32_t COL_ACCENT   = 0xF04550FF;
@@ -1861,11 +1861,11 @@ void drawMenu() {
     const float y = MENU_Y;
     const float w = (MENU_W + 0.045f) * scale;
 
-    constexpr float HEADER_H = 0.078f;
-    constexpr float TAB_H = 0.036f;
-    constexpr float ROW_H = 0.036f;
-    constexpr float DESC_H = 0.052f;
-    constexpr float FOOTER_H = 0.036f;
+    constexpr float HEADER_H = 0.060f;
+    constexpr float TAB_H = 0.030f;
+    constexpr float ROW_H = 0.034f;
+    constexpr float DESC_H = 0.044f;
+    constexpr float FOOTER_H = 0.032f;
 
     const float contentY = y + HEADER_H + TAB_H;
 
@@ -1918,29 +1918,11 @@ void drawMenu() {
         drawRect(x + w - 0.006f, y + totalH - 0.006f, 0.012f, 0.012f, PINK);
     }
 
-    // Top red accent.
-
-    roundedRect(
-        x, y, w, 0.004f, RED
-    );
-    roundedRect(
-        x, y + 0.004f, w * 0.34f, 0.003f, PURPLE
-    );
-    roundedRect(
-        x + w * 0.34f, y + 0.004f,
-        w * 0.34f, 0.003f, ORANGE
-    );
-    roundedRect(
-        x + w * 0.68f, y + 0.004f,
-        w * 0.32f, 0.003f, TURQUOISE
-    );
-
-    // Subtle header panel.
-
+    // Menyoo-style title bar.
     roundedRect(
         x, y + 0.004f,
         w, HEADER_H,
-        PANEL
+        PINK
     );
 
     // ========================================================
@@ -1948,121 +1930,56 @@ void drawMenu() {
     // ========================================================
 
     drawText(
-        "SUPER",
-        x + 0.014f,
-        y + 0.011f,
-        0.022f,
-        WHITE, 0
+        "SUPERMENU",
+        x + w * 0.5f,
+        y + 0.018f,
+        0.018f,
+        WHITE, 1
     );
 
+    char headerMeta[48];
+    snprintf(
+        headerMeta,
+        sizeof(headerMeta),
+        "%02d / %02d",
+        g_tab + 1,
+        TAB_COUNT
+    );
     drawText(
-        "MENU",
-        x + 0.082f,
-        y + 0.011f,
-        0.022f,
-        RED, 0
+        headerMeta,
+        x + w - 0.012f,
+        y + 0.013f,
+        0.008f,
+        WHITE, 2
     );
-
-    drawText(
-        "VICE CITY // NIGHT DRIVE SYSTEM",
-        x + 0.015f,
-        y + 0.043f,
-        0.009f,
-        MUTED, 0
-    );
-
-    // Version indicator.
-
-    roundedRect(
-        x + w - 0.064f,
-        y + 0.010f,
-        0.050f,
-        0.020f,
-        PANEL2
-    );
-
-    drawText(
-        "V2.0",
-        x + w - 0.039f,
-        y + 0.014f,
-        0.009f,
-        RED, 1
-    );
-
-    drawPresetTopArt(x, y, w, pulse);
 
     // ========================================================
-    // TAB BAR
+    // CATEGORY STRIP
     // ========================================================
-
     const float tabY = y + HEADER_H;
-
     roundedRect(
+        x,
+        tabY,
+        w,
+        TAB_H,
+        0x1A1719F8
+    );
+    drawText(
+        tabs[g_tab].name,
         x + 0.012f,
-        tabY + 0.005f,
-        w - 0.024f,
-        TAB_H - 0.008f,
-        PANEL
+        tabY + 0.010f,
+        0.010f,
+        WHITE,
+        0
     );
-
-    const float tabWidth =
-        (w - 0.024f) / TAB_COUNT;
-
-    static float tabIndicator = 0.f;
-    tabIndicator +=
-        (float(g_tab) - tabIndicator) *
-        (1.f - std::exp(
-            -18.f * dt *
-            supermenu::navigationPreferences().animationSpeed));
-
-    roundedRect(
-        x + 0.020f + tabIndicator * tabWidth,
-        tabY + TAB_H - 0.006f,
-        tabWidth - 0.016f,
-        0.0028f,
-        withPulse(
-            TURQUOISE,
-            0.82f + 0.18f * std::sin(pulse * 2.f)
-        )
+    drawText(
+        "LB <  > RB",
+        x + w - 0.012f,
+        tabY + 0.010f,
+        0.0075f,
+        MUTED,
+        2
     );
-
-    for (int i = 0; i < TAB_COUNT; ++i) {
-
-        float tabX =
-            x + 0.012f + i * tabWidth;
-
-        bool active = i == g_tab;
-
-        if (active) {
-            roundedRect(
-                tabX + 0.002f,
-                tabY + 0.003f,
-                tabWidth - 0.004f,
-                TAB_H - 0.006f,
-                PANEL2
-            );
-
-        }
-
-        char tabLabel[32];
-
-        snprintf(
-            tabLabel,
-            sizeof(tabLabel),
-            "%02d  %s",
-            i + 1,
-            tabs[i].name
-        );
-
-        drawText(
-            tabLabel,
-            tabX + tabWidth / 2.f,
-            tabY + 0.012f,
-            0.008f,
-            active ? WHITE : MUTED,
-            1
-        );
-    }
 
     // ========================================================
     // CONTENT HEADER
@@ -2169,22 +2086,15 @@ void drawMenu() {
         selectedY,
         w - 0.024f,
         ROW_H - 0.004f,
-        0x43223EF0
+        withPulse(PINK, 0.82f)
     );
 
     roundedRect(
         x + 0.012f,
         selectedY + 0.004f,
-        0.004f,
+        0.006f,
         ROW_H - 0.012f,
-        PINK
-    );
-    roundedRect(
-        x + 0.016f,
-        selectedY + 0.004f,
-        0.012f,
-        ROW_H - 0.012f,
-        withPulse(PURPLE, 0.55f)
+        WHITE
     );
 
     // ========================================================
@@ -2214,7 +2124,7 @@ void drawMenu() {
             rowY + ROW_H - 0.002f,
             w - 0.050f,
             0.0008f,
-            BORDER
+            0x5A5A6040
         );
 
         // Mod name.
@@ -2315,11 +2225,11 @@ void drawMenu() {
         } else {
 
             drawText(
-                "RUN",
-                x + w - 0.022f,
-                rowY + 0.016f,
-                0.010f,
-                selected ? RED : MUTED,
+                ">",
+                x + w - 0.018f,
+                rowY + 0.010f,
+                0.012f,
+                selected ? WHITE : MUTED,
                 2
             );
         }
