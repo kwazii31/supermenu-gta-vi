@@ -16,7 +16,16 @@ struct MenuAppearance {
     float accentBlue = 0.62f;
 };
 
+struct NavigationPreferences {
+    float repeatInitialMs = 350.f;
+    float repeatIntervalMs = 70.f;
+    bool wrapAround = true;
+    bool reducedMotion = false;
+    float animationSpeed = 1.f;
+};
+
 MenuAppearance& menuAppearance();
+NavigationPreferences& navigationPreferences();
 bool setMenuPreset(int preset);
 bool setMenuSize(float size);
 bool setMenuShape(int shape);

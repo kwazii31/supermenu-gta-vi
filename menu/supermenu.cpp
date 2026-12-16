@@ -93,6 +93,8 @@ bool g_navUpHeld = false;
 bool g_navDownHeld = false;
 bool g_navLeftHeld = false;
 bool g_navRightHeld = false;
+bool g_viewHeld = false;
+bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
 
 int g_selected = 0;
@@ -106,6 +108,11 @@ std::string g_searchQuery;
 std::unordered_set<std::string> g_favorites;
 std::vector<size_t> g_playerItems;
 std::vector<supermenu::Feature*> g_registryItems;
+std::vector<int> g_categoryCursor(9, 0);
+std::vector<int> g_categoryScroll(9, 0);
+std::vector<std::string> g_submenuStack;
+std::vector<std::string> g_recentFeatureIds;
+std::vector<std::string> g_searchHistory;
 Vector3 g_savedPosition{};
 bool g_hasSavedPosition = false;
 
@@ -904,6 +911,22 @@ void initializePlayerMods() {
 
 void rebuildPlayerItems() {
     if (g_searchMode) {
+        if (!g_searchQuery.empty()) {
+            g_searchHistory.erase(
+                std::remove(
+                    g_searchHistory.begin(),
+                    g_searchHistory.end(),
+                    g_searchQuery
+                ),
+                g_searchHistory.end()
+            );
+            g_searchHistory.insert(
+                g_searchHistory.begin(),
+                g_searchQuery
+            );
+            if (g_searchHistory.size() > 20)
+                g_searchHistory.resize(20);
+        }
         g_playerItems = player_mods::search(g_searchQuery);
         g_playerItems.erase(
             std::remove_if(
@@ -950,8 +973,15 @@ void rebuildPlayerItems() {
 }
 
 void rebuildRegistryItems(const Tab& tab) {
-    g_registryItems =
-        supermenu::registry().byCategory(tab.category);
+    if (g_searchMode) {
+        g_registryItems.clear();
+        for (supermenu::Feature& feature : supermenu::registry().all()) {
+            g_registryItems.push_back(&feature);
+        }
+    } else {
+        g_registryItems =
+            supermenu::registry().byCategory(tab.category);
+    }
 
     if (tab.category == supermenu::Category::Vehicles) {
         g_registryItems.erase(
@@ -993,13 +1023,36 @@ void rebuildRegistryItems(const Tab& tab) {
                 g_registryItems.begin(),
                 g_registryItems.end(),
                 [&](supermenu::Feature* feature) {
-                    return lower(feature->name).find(query) ==
-                        std::string::npos &&
-                        lower(feature->description).find(query) ==
-                            std::string::npos;
+                    if (lower(feature->name).find(query) !=
+                        std::string::npos ||
+                        lower(feature->description).find(query) !=
+                            std::string::npos ||
+                        lower(feature->id).find(query) !=
+                            std::string::npos)
+                        return false;
+                    for (const std::string& alias : feature->aliases)
+                        if (lower(alias).find(query) != std::string::npos)
+                            return false;
+                    return true;
                 }
             ),
             g_registryItems.end()
+        );
+        std::stable_sort(
+            g_registryItems.begin(),
+            g_registryItems.end(),
+            [&](supermenu::Feature* left,
+                supermenu::Feature* right) {
+                const std::string l = lower(left->name);
+                const std::string r = lower(right->name);
+                const bool le = l == query;
+                const bool re = r == query;
+                if (le != re) return le;
+                const bool lp = l.find(query) == 0;
+                const bool rp = r.find(query) == 0;
+                if (lp != rp) return lp;
+                return l < r;
+            }
         );
     }
 
@@ -1131,9 +1184,8 @@ void menuKeyHandler(
     DWORD key, WORD, BYTE, BOOL,
     BOOL, BOOL wasDownBefore, BOOL isUpNow
 ) {
-    if (key == KEY_MENU || key == VK_GAMEPAD_VIEW || key == VK_GAMEPAD_MENU) {
-        if (isUpNow || wasDownBefore)
-            return;
+    if (key == KEY_MENU) {
+        if (isUpNow || wasDownBefore) return;
         g_menuOpen = !g_menuOpen;
         if (g_menuOpen) {
             g_menuOpenAnim = 0.f;
@@ -1145,6 +1197,19 @@ void menuKeyHandler(
                 : "Super Menu: closed"
         );
 
+        return;
+    }
+
+    if (key == VK_GAMEPAD_VIEW) {
+        g_viewHeld = !isUpNow;
+        if (!isUpNow && g_yHeld)
+            g_menuOpen = !g_menuOpen;
+        return;
+    }
+
+    if (key == VK_GAMEPAD_MENU) {
+        if (!isUpNow && !wasDownBefore)
+            g_menuOpen = !g_menuOpen;
         return;
     }
 
@@ -1183,10 +1248,13 @@ void menuKeyHandler(
             g_searchQuery.clear();
             g_pressSearch = true;
         } else if (!g_submenuPrefix.empty()) {
-            g_submenuPrefix.clear();
+            g_submenuStack.pop_back();
+            g_submenuPrefix = g_submenuStack.empty()
+                ? std::string{}
+                : g_submenuStack.back();
             g_menuDirty = true;
-            g_selected = 0;
-            g_scroll = 0;
+            g_selected = g_categoryCursor[g_tab];
+            g_scroll = g_categoryScroll[g_tab];
         } else {
             g_menuOpen = false;
             g_favoritesOnly = false;
@@ -1205,6 +1273,15 @@ void menuKeyHandler(
     }
 
     if (key == VK_GAMEPAD_Y) {
+        g_yHeld = !isUpNow;
+        if (!isUpNow && g_viewHeld) {
+            g_menuOpen = !g_menuOpen;
+            g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
+            g_menuDirty = g_menuOpen;
+            return;
+        }
+        if (isUpNow || wasDownBefore)
+            return;
         g_searchMode = !g_searchMode;
         g_searchQuery.clear();
         g_pressSearch = true;
@@ -1262,20 +1339,32 @@ void menuKeyHandler(
 
     if (key == KEY_UP) g_pressUp = true;
     if (key == KEY_DOWN) g_pressDown = true;
-    if (key == KEY_LEFT) g_pressLeft = true;
-    if (key == KEY_RIGHT) g_pressRight = true;
+    if (key == KEY_LEFT || key == VK_GAMEPAD_LEFT_SHOULDER)
+        g_pressLeft = true;
+    if (key == KEY_RIGHT || key == VK_GAMEPAD_RIGHT_SHOULDER)
+        g_pressRight = true;
     if (key == KEY_SELECT) g_pressSelect = true;
     if (key == KEY_FAVORITE) g_pressFavorite = true;
 }
 
 void changeTab(int direction) {
+    g_categoryCursor[g_tab] = g_selected;
+    g_categoryScroll[g_tab] = g_scroll;
     g_tab = (g_tab + direction + TAB_COUNT) % TAB_COUNT;
 
-    g_selected = 0;
-    g_scroll = 0;
+    g_selected = g_categoryCursor[g_tab];
+    g_scroll = g_categoryScroll[g_tab];
     g_animatedSelected = 0.f;
     g_submenuPrefix.clear();
+    g_submenuStack.clear();
     g_menuDirty = true;
+}
+
+int tabForCategory(supermenu::Category category) {
+    for (int i = 0; i < TAB_COUNT; ++i)
+        if (tabs[i].category == category)
+            return i;
+    return g_tab;
 }
 
 void disableMenuGameInput() {
@@ -1288,14 +1377,17 @@ void handleMenuInput() {
     disableMenuGameInput();
 
     const ULONGLONG now = GetTickCount64();
+    const supermenu::NavigationPreferences& nav =
+        supermenu::navigationPreferences();
     auto repeatHeld = [&](bool held, ULONGLONG& repeatAt, bool& press) {
         if (!held)
             return;
         if (!repeatAt)
-            repeatAt = now + 350;
+            repeatAt = now + static_cast<ULONGLONG>(nav.repeatInitialMs);
         if (now >= repeatAt) {
             press = true;
-            repeatAt = now + 70;
+            repeatAt = now +
+                static_cast<ULONGLONG>(nav.repeatIntervalMs);
         }
     };
     if (g_navUpHeld) repeatHeld(true, g_navRepeatAt[0], g_pressUp);
@@ -1308,8 +1400,7 @@ void handleMenuInput() {
     if (!g_navRightHeld) g_navRepeatAt[3] = 0;
 
     if (g_pressSearch) {
-        rebuildPlayerItems();
-        rebuildRegistryItems(tabs[g_tab]);
+        g_menuDirty = true;
         g_selected = 0;
         g_scroll = 0;
         g_animatedSelected = 0.f;
@@ -1348,8 +1439,11 @@ void handleMenuInput() {
     if (g_pressUp) {
         g_selected--;
 
-        if (g_selected < 0)
-            g_selected = count - 1;
+        if (g_selected < 0) {
+            g_selected = supermenu::navigationPreferences().wrapAround
+                ? count - 1
+                : 0;
+        }
 
         g_pressUp = false;
     }
@@ -1357,8 +1451,11 @@ void handleMenuInput() {
     if (g_pressDown) {
         g_selected++;
 
-        if (g_selected >= count)
-            g_selected = 0;
+        if (g_selected >= count) {
+            g_selected = supermenu::navigationPreferences().wrapAround
+                ? 0
+                : count - 1;
+        }
 
         g_pressDown = false;
     }
@@ -1369,6 +1466,29 @@ void handleMenuInput() {
         if (tab.registry) {
             auto* feature = g_registryItems[g_selected];
 
+            if (g_searchMode) {
+                g_tab = tabForCategory(feature->category);
+                g_searchMode = false;
+                g_searchQuery.clear();
+                g_submenuPrefix.clear();
+                g_submenuStack.clear();
+                g_categoryCursor[g_tab] = 0;
+                g_categoryScroll[g_tab] = 0;
+                g_menuDirty = true;
+                rebuildRegistryItems(tabs[g_tab]);
+                for (size_t i = 0;
+                     i < g_registryItems.size();
+                     ++i) {
+                    if (g_registryItems[i]->id == feature->id) {
+                        g_selected = static_cast<int>(i);
+                        g_categoryCursor[g_tab] = g_selected;
+                        break;
+                    }
+                }
+                showNotification("Opened feature");
+                executed = true;
+            } else {
+
             if (!feature->available) {
                 showNotification(
                     feature->unavailableReason.empty()
@@ -1376,7 +1496,10 @@ void handleMenuInput() {
                         : feature->unavailableReason.c_str()
                 );
             } else if (feature->id == "vehicle.auto_drive") {
+                g_categoryCursor[g_tab] = g_selected;
+                g_categoryScroll[g_tab] = g_scroll;
                 g_submenuPrefix = "vehicle.auto_drive.";
+                g_submenuStack.push_back(g_submenuPrefix);
                 g_menuDirty = true;
                 g_selected = 0;
                 g_scroll = 0;
@@ -1402,6 +1525,7 @@ void handleMenuInput() {
             } else {
                 executed =
                     supermenu::registry().execute(*feature);
+            }
             }
         } else if (tab.player) {
             player_mods::Mod& playerMod =
@@ -1440,8 +1564,31 @@ void handleMenuInput() {
             }
         }
 
-        if (executed)
+        if (executed) {
+            if (tab.registry) {
+                const std::string id =
+                    g_registryItems[
+                        std::min(g_selected,
+                            static_cast<int>(
+                                g_registryItems.size()) - 1)
+                    ]->id;
+                g_recentFeatureIds.erase(
+                    std::remove(
+                        g_recentFeatureIds.begin(),
+                        g_recentFeatureIds.end(),
+                        id
+                    ),
+                    g_recentFeatureIds.end()
+                );
+                g_recentFeatureIds.insert(
+                    g_recentFeatureIds.begin(),
+                    id
+                );
+                if (g_recentFeatureIds.size() > 20)
+                    g_recentFeatureIds.resize(20);
+            }
             showNotification("Selection applied");
+        }
 
         g_pressSelect = false;
     }
@@ -1470,6 +1617,9 @@ void handleMenuInput() {
 
     if (g_selected >= g_scroll + MAX_VISIBLE)
         g_scroll = g_selected - MAX_VISIBLE + 1;
+
+    g_categoryCursor[g_tab] = g_selected;
+    g_categoryScroll[g_tab] = g_scroll;
 }
 
 // ============================================================
@@ -1653,11 +1803,15 @@ void drawMenu() {
     g_lastFrame = now;
 
     static float pulse = 0.f;
+    const supermenu::NavigationPreferences& navPrefs =
+        supermenu::navigationPreferences();
 
     g_menuOpenAnim += (1.f - g_menuOpenAnim) *
-        (1.f - std::exp(-10.f * dt));
+        (1.f - std::exp(
+            -10.f * dt * navPrefs.animationSpeed));
 
-    pulse += dt * 2.0f;
+    if (!navPrefs.reducedMotion)
+        pulse += dt * 2.0f * navPrefs.animationSpeed;
 
     Tab& tab = tabs[g_tab];
 
@@ -1836,7 +1990,9 @@ void drawMenu() {
     static float tabIndicator = 0.f;
     tabIndicator +=
         (float(g_tab) - tabIndicator) *
-        (1.f - std::exp(-18.f * dt));
+        (1.f - std::exp(
+            -18.f * dt *
+            supermenu::navigationPreferences().animationSpeed));
 
     roundedRect(
         x + 0.020f + tabIndicator * tabWidth,
@@ -1891,18 +2047,36 @@ void drawMenu() {
     // CONTENT HEADER
     // ========================================================
 
-    drawText(
-    tab.player
-            ? (g_searchMode
+    char breadcrumb[128];
+    if (g_searchMode) {
+        snprintf(breadcrumb, sizeof(breadcrumb), "UNIVERSAL SEARCH");
+    } else if (tab.player) {
+        snprintf(
+            breadcrumb, sizeof(breadcrumb),
+            "%s",
+            g_searchMode
                 ? "SEARCH"
                 : player_mods::categoryName(
                     static_cast<player_mods::Category>(
                         g_playerCategory
                     )
-                ))
-            : (!g_submenuPrefix.empty()
+                )
+        );
+    } else if (!g_submenuStack.empty()) {
+        snprintf(
+            breadcrumb, sizeof(breadcrumb),
+            "%s / %s",
+            tab.name,
+            g_submenuStack.back().find("auto_drive") != std::string::npos
                 ? "AUTO DRIVE"
-                : tab.name),
+                : "SUBMENU"
+        );
+    } else {
+        snprintf(breadcrumb, sizeof(breadcrumb), "%s", tab.name);
+    }
+
+    drawText(
+        breadcrumb,
         x + 0.020f,
         contentY + 0.010f,
         0.016f,

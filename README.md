@@ -12,6 +12,11 @@ built around the ViceHook SDK.
 - Backspace/B submenu and menu back navigation
 - Custom menu presets, colors, sizes, shapes, and top artwork
 - Catalog and search support for players, vehicles, weapons, and NPCs
+- Category cursor and scroll memory
+- Nested submenu stack with Backspace/B navigation
+- Universal registry search with exact-match ranking
+- Configurable navigation repeat, wraparound, animation speed, and reduced motion
+- Persistent favorites and feature values
 
 ## Controls
 

@@ -76,6 +76,41 @@ void registerSettingsMods() {
                 value
             );
         }));
+    r.add(makeSlider("settings.nav.initial", "Navigation Repeat Delay",
+        "Delay before held navigation starts repeating.",
+        Category::Settings, 100.f, 1000.f,
+        [](float value) {
+            navigationPreferences().repeatInitialMs = value;
+            return true;
+        }));
+    r.add(makeSlider("settings.nav.interval", "Navigation Repeat Speed",
+        "Time between held navigation repeats.",
+        Category::Settings, 20.f, 250.f,
+        [](float value) {
+            navigationPreferences().repeatIntervalMs = value;
+            return true;
+        }));
+    r.add(makeSlider("settings.anim.speed", "Animation Speed",
+        "Adjust menu transition and feedback speed.",
+        Category::Settings, 0.25f, 2.f,
+        [](float value) {
+            navigationPreferences().animationSpeed = value;
+            return true;
+        }));
+    r.add(makeToggle("settings.nav.wrap", "Navigation Wraparound",
+        "Wrap navigation at the beginning and end.",
+        Category::Settings,
+        [](bool value) {
+            navigationPreferences().wrapAround = value;
+            return true;
+        }));
+    r.add(makeToggle("settings.anim.reduced", "Reduced Motion",
+        "Minimize menu transitions and pulse effects.",
+        Category::Settings,
+        [](bool value) {
+            navigationPreferences().reducedMotion = value;
+            return true;
+        }));
 
     const char* presets[] = {
         "Neon Rose", "Vice Mint", "Royal Purple",

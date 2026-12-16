@@ -14,10 +14,15 @@ namespace supermenu {
 
 namespace {
 MenuAppearance g_menuAppearance;
+NavigationPreferences g_navigationPreferences;
 }
 
 MenuAppearance& menuAppearance() {
     return g_menuAppearance;
+}
+
+NavigationPreferences& navigationPreferences() {
+    return g_navigationPreferences;
 }
 
 bool setMenuPreset(int preset) {
@@ -84,6 +89,11 @@ bool saveRegistrySettings() {
            << g_menuAppearance.accentRed << '|'
            << g_menuAppearance.accentGreen << '|'
            << g_menuAppearance.accentBlue << '\n';
+    output << "#navigation|" << g_navigationPreferences.repeatInitialMs << '|'
+           << g_navigationPreferences.repeatIntervalMs << '|'
+           << (g_navigationPreferences.wrapAround ? 1 : 0) << '|'
+           << (g_navigationPreferences.reducedMotion ? 1 : 0) << '|'
+           << g_navigationPreferences.animationSpeed << '\n';
 
     for (const Feature& feature : registry().all()) {
         output
@@ -114,6 +124,23 @@ bool loadRegistrySettings() {
             g_menuAppearance.accentRed = std::clamp(red, 0.f, 1.f);
             g_menuAppearance.accentGreen = std::clamp(green, 0.f, 1.f);
             g_menuAppearance.accentBlue = std::clamp(blue, 0.f, 1.f);
+            continue;
+        }
+        if (line.rfind("#navigation|", 0) == 0) {
+            std::istringstream fields(line.substr(12));
+            float initial = 350.f, interval = 70.f, speed = 1.f;
+            int wrap = 1, reduced = 0;
+            char separator = '|';
+            fields >> initial >> separator >> interval >> separator >> wrap
+                   >> separator >> reduced >> separator >> speed;
+            g_navigationPreferences.repeatInitialMs =
+                std::clamp(initial, 100.f, 1000.f);
+            g_navigationPreferences.repeatIntervalMs =
+                std::clamp(interval, 20.f, 250.f);
+            g_navigationPreferences.wrapAround = wrap != 0;
+            g_navigationPreferences.reducedMotion = reduced != 0;
+            g_navigationPreferences.animationSpeed =
+                std::clamp(speed, 0.25f, 2.f);
             continue;
         }
         std::istringstream fields(line);

@@ -40,6 +40,7 @@ struct Feature {
     float minValue = 0.f;
     float maxValue = 1.f;
     std::string unavailableReason;
+    std::vector<std::string> aliases;
     std::function<bool(bool)> onToggle;
     std::function<bool()> onAction;
     std::function<bool(float)> onValueChanged;
@@ -68,6 +69,7 @@ public:
     }
 
     const std::vector<Feature>& all() const { return items_; }
+    std::vector<Feature>& all() { return items_; }
 
     std::vector<Feature*> byCategory(Category category) {
         std::vector<Feature*> result;
