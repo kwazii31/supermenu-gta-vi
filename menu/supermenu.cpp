@@ -1264,6 +1264,17 @@ void menuKeyHandler(
     const bool select = key == KEY_SELECT || key == VK_NUMPAD5 || key == VK_GAMEPAD_A;
     const bool back = key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0 || key == VK_GAMEPAD_B;
 
+    if ((key == KEY_LEFT || key == VK_NUMPAD4) && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 6) % 7;
+        g_pressSearch = true;
+        return;
+    }
+    if ((key == KEY_RIGHT || key == VK_NUMPAD6) && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 1) % 7;
+        g_pressSearch = true;
+        return;
+    }
+
     if (key == VK_GAMEPAD_DPAD_LEFT && tabs[g_tab].player) {
         g_playerCategory = (g_playerCategory + 6) % 7;
         g_pressSearch = true;
@@ -2024,6 +2035,24 @@ void drawMenu() {
     // ========================================================
     // MOD LIST
     // ========================================================
+
+    if (visible == 0) {
+        drawRect(
+            x,
+            rowsY,
+            w,
+            ROW_H * 2.f,
+            0x121216F4
+        );
+        drawText(
+            "NO ITEMS",
+            x + w * 0.5f,
+            rowsY + ROW_H,
+            0.011f,
+            MUTED,
+            1
+        );
+    }
 
     for (int i = 0; i < visible; ++i) {
         const int index = i + g_scroll;
