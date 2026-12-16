@@ -12,10 +12,17 @@ bool hasSavedPosition = false;
 
 void registerTeleportMods() {
     auto& r = registry();
-    r.add(makeAction("teleport.waypoint", "Teleport to Waypoint",
+    r.add(makeSubmenu(
+        "teleport.controls",
+        "Teleport Controls",
+        "Waypoint, saved positions, vehicles, and character restores.",
+        Category::Teleport,
+        "teleport.controls."
+    ));
+    r.add(makeAction("teleport.controls.waypoint", "Teleport to Waypoint",
         "Move to the active map waypoint.", Category::Teleport,
         [] { return game().teleportWaypoint(); }));
-    r.add(makeAction("teleport.save", "Save Current Position",
+    r.add(makeAction("teleport.controls.save", "Save Current Position",
         "Save current position in memory.", Category::Teleport,
         [] {
             Entity ped = PLAYER::GET_PLAYER_PED(
@@ -30,13 +37,13 @@ void registerTeleportMods() {
             hasSavedPosition = true;
             return true;
         }));
-    r.add(makeAction("teleport.load", "Load Saved Position",
+    r.add(makeAction("teleport.controls.load", "Load Saved Position",
         "Restore the saved in-memory position.", Category::Teleport,
         [] {
             return hasSavedPosition &&
                 game().setPlayerPosition(savedX, savedY, savedZ);
         }));
-    r.add(makeAction("teleport.to_vehicle", "Teleport to Current Vehicle",
+    r.add(makeAction("teleport.controls.to_vehicle", "Teleport to Current Vehicle",
         "Move the player into or onto the current vehicle.",
         Category::Teleport,
         [] {
@@ -52,7 +59,7 @@ void registerTeleportMods() {
                 position.x, position.y, position.z + 1.f
             );
         }));
-    r.add(makeAction("teleport.bring_vehicle", "Bring Current Vehicle",
+    r.add(makeAction("teleport.controls.bring_vehicle", "Bring Current Vehicle",
         "Teleport the current vehicle next to the player.",
         Category::Teleport,
         [] {
@@ -81,7 +88,7 @@ void registerTeleportMods() {
             );
             return true;
         }));
-    r.add(makeAction("teleport.to_nearest_vehicle", "Teleport to Nearest Vehicle",
+    r.add(makeAction("teleport.controls.to_nearest_vehicle", "Teleport to Nearest Vehicle",
         "Move the player to the nearest nearby vehicle.",
         Category::Teleport,
         [] {
@@ -103,7 +110,7 @@ void registerTeleportMods() {
             }
             return false;
         }));
-    r.add(makeAction("teleport.bring_nearest_vehicle", "Bring Nearest Vehicle",
+    r.add(makeAction("teleport.controls.bring_nearest_vehicle", "Bring Nearest Vehicle",
         "Bring the nearest nearby vehicle to the player.",
         Category::Teleport,
         [] {
@@ -138,7 +145,7 @@ void registerTeleportMods() {
             }
             return false;
         }));
-    r.add(makeAction("teleport.restore_main_character", "Restore Main Character",
+    r.add(makeAction("teleport.controls.restore_main_character", "Restore Main Character",
         "Restore control to the saved Jason or Lucia ped.",
         Category::Teleport,
         [] { return game().restoreOriginalPlayer(); }));

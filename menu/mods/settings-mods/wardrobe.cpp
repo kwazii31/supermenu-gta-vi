@@ -154,7 +154,7 @@ void registerInventoryRows() {
     auto& r = registry();
     for (size_t i = 0; i < items.size(); ++i) {
         std::ostringstream id;
-        id << "wardrobe.item." << std::hex << items[i].item
+        id << "wardrobe.items." << std::hex << items[i].item
            << "." << i;
         std::ostringstream name;
         name << "Clothing 0x"
@@ -195,15 +195,22 @@ void registerInventoryRows() {
 
 void registerWardrobeMods() {
     auto& r = registry();
+    r.add(makeSubmenu(
+        "wardrobe",
+        "Wardrobe",
+        "Scan, wear, remove, and snapshot clothing.",
+        Category::Settings,
+        "wardrobe."
+    ));
     r.add(makeAction(
-        "wardrobe.remove_all",
+        "wardrobe.items.remove_all",
         "Remove All Clothing",
         "Unequip every currently worn owned wardrobe item.",
         Category::Settings,
         [] { return removeAllClothing(); }
     ));
     r.add(makeAction(
-        "wardrobe.scan", "Scan Owned Wardrobe",
+        "wardrobe.items.scan", "Scan Owned Wardrobe",
         "Read owned clothing IDs and worn state.",
         Category::Settings,
         [] {
@@ -212,7 +219,7 @@ void registerWardrobeMods() {
         }
     ));
     r.add(makeAction(
-        "wardrobe.snapshot", "Save Outfit Snapshot",
+        "wardrobe.items.snapshot", "Save Outfit Snapshot",
         "Persist owned item IDs and worn flags read-only.",
         Category::Settings,
         [] { return saveSnapshot(); }

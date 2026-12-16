@@ -88,13 +88,29 @@ void registerPlayerMods() {
         Category::Player,
         [] { return game().animalFly(); }));
 
+    r.add(makeSubmenu(
+        "player.spawner",
+        "Player Model Spawner",
+        "Browse and transform into verified player and character models.",
+        Category::Player,
+        "player.spawner."
+    ));
+    r.add(makeSubmenu(
+        "player.animals",
+        "Animal Spawner",
+        "Browse and transform into verified animal models.",
+        Category::Player,
+        "player.animals."
+    ));
+
     for (const PedCatalogEntry& entry : pedCatalog) {
-        r.add(makeAction(
-            std::string("player.model.") +
+        r.add(makeGroupedAction(
+            std::string("player.spawner.model.") +
                 std::to_string(entry.key),
             entry.name,
             std::string(entry.category) + " - verified " +
                 entry.kind + " model",
+            entry.category,
             Category::Player,
             [key = entry.key] {
                 return game().transformPlayerByKey(key);
@@ -103,12 +119,13 @@ void registerPlayerMods() {
     }
 
     for (const AnimalCatalogEntry& entry : animalCatalog) {
-        r.add(makeAction(
-            std::string("player.animal.model.") +
+        r.add(makeGroupedAction(
+            std::string("player.animals.model.") +
                 std::to_string(entry.key),
             std::string("Animal: ") + entry.name,
             std::string(entry.category) +
                 " - verified animal transformation",
+            entry.category,
             Category::Player,
             [key = entry.key] {
                 return game().transformPlayerByKey(key);

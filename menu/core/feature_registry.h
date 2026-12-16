@@ -41,6 +41,7 @@ struct Feature {
     float maxValue = 1.f;
     std::string unavailableReason;
     std::vector<std::string> aliases;
+    std::string submenuPrefix;
     std::function<bool(bool)> onToggle;
     std::function<bool()> onAction;
     std::function<bool(float)> onValueChanged;
@@ -189,6 +190,24 @@ inline Feature makeGroupedAction(
         std::move(callback)
     );
     feature.group = std::move(group);
+    return feature;
+}
+
+inline Feature makeSubmenu(
+    std::string id,
+    std::string name,
+    std::string description,
+    Category category,
+    std::string submenuPrefix
+) {
+    Feature feature = makeAction(
+        std::move(id),
+        std::move(name),
+        std::move(description),
+        category,
+        [] { return true; }
+    );
+    feature.submenuPrefix = std::move(submenuPrefix);
     return feature;
 }
 

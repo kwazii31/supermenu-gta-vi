@@ -6,6 +6,48 @@
 
 namespace supermenu {
 
+namespace {
+const char* weaponGroup(const char* name) {
+    std::string value = name;
+    std::transform(value.begin(), value.end(), value.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (value.find("pistol") != std::string::npos ||
+        value.find("revolver") != std::string::npos)
+        return "Pistols";
+    if (value.find("rifle") != std::string::npos ||
+        value.find("carbine") != std::string::npos)
+        return "Rifles";
+    if (value.find("shotgun") != std::string::npos)
+        return "Shotguns";
+    if (value.find("smg") != std::string::npos ||
+        value.find("machine pistol") != std::string::npos)
+        return "SMGs";
+    if (value.find("sniper") != std::string::npos ||
+        value.find("scope") != std::string::npos)
+        return "Snipers";
+    if (value.find("launcher") != std::string::npos ||
+        value.find("rocket") != std::string::npos ||
+        value.find("grenade") != std::string::npos)
+        return "Heavy Weapons";
+    if (value.find("knife") != std::string::npos ||
+        value.find("bat") != std::string::npos ||
+        value.find("hammer") != std::string::npos ||
+        value.find("crowbar") != std::string::npos ||
+        value.find("cleaver") != std::string::npos ||
+        value.find("machete") != std::string::npos ||
+        value.find("knuckles") != std::string::npos ||
+        value.find("hatchet") != std::string::npos)
+        return "Melee";
+    if (value.find("ammo") != std::string::npos ||
+        value.find("shell") != std::string::npos ||
+        value.find("round") != std::string::npos ||
+        value.find("cal") != std::string::npos ||
+        value.find("mm") != std::string::npos)
+        return "Ammo";
+    return "Special";
+}
+}
+
 void registerWeaponMods() {
     auto& r = registry();
     r.add(makeToggle("weapon.infinite_ammo", "Infinite Ammo",
@@ -13,8 +55,17 @@ void registerWeaponMods() {
         [](bool value) {
             return game().setInfiniteAmmo(value);
         }));
-    r.add(makeAction("weapon.spawner", "Weapon Spawner",
+    r.add(makeSubmenu(
+        "weapon.spawner",
+        "Weapon Spawner",
+        "Browse weapon categories and give verified loadouts.",
+        Category::Weapons,
+        "weapon.spawner."
+    ));
+    r.add(makeGroupedAction(
+        "weapon.spawner.basic", "Quick Spawn: Basic Weapons",
         "Give the verified basic weapon loadout.",
+        "Loadouts",
         Category::Weapons,
         [] { return game().giveLoadout(0); }));
     const char* loadoutNames[] = {
@@ -22,9 +73,11 @@ void registerWeaponMods() {
         "Heavy Loadout", "Stealth Loadout"
     };
     for (int i = 0; i < 4; ++i) {
-        r.add(makeAction(
-            std::string("weapon.loadout.") + std::to_string(i),
-            loadoutNames[i], "Give a verified ViceHook weapon loadout.",
+        r.add(makeGroupedAction(
+            std::string("weapon.spawner.loadout.") + std::to_string(i),
+            loadoutNames[i],
+            "Give a verified ViceHook weapon loadout.",
+            "Loadouts",
             Category::Weapons,
             [i] { return game().giveLoadout(i); }
         ));
@@ -76,28 +129,17 @@ void registerWeaponMods() {
         }));
 
     for (const WeaponCatalogEntry& entry : weaponCatalog) {
-        r.add(makeAction(
-            std::string("weapon.catalog.") +
+        r.add(makeGroupedAction(
+            std::string("weapon.spawner.catalog.") +
                 std::to_string(entry.hash),
             entry.name,
             "Inventory item catalog; unavailable until the async "
             "give task is exposed safely by the active SDK.",
+            weaponGroup(entry.name),
             Category::Weapons
         ));
     }
 
-    const char* unavailable[] = {
-        "Give Full Loadout", "No Reload",
-        "Weapon Damage", "Weapon Recoil", "Instant Reload",
-        "Improved Accuracy", "Weapon Attachments", "Weapon Tint",
-        "Save Loadout", "Load Loadout", "Remove Weapon"
-    };
-    for (const char* name : unavailable)
-        r.add(makeAction(
-            std::string("weapon.unavailable.") + name,
-            name, "Feature is listed but not verified in this SDK.",
-            Category::Weapons
-        ));
 }
 
 } // namespace supermenu

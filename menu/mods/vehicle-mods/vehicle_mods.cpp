@@ -61,8 +61,17 @@ void registerVehicleMods() {
         "Spawn a copy using the current vehicle's verified model key.",
         Category::Vehicles,
         [] { return game().duplicateVehicle(); }));
-    r.add(makeAction("vehicle.spawner.buffalo", "Vehicle Spawner",
+    r.add(makeSubmenu(
+        "vehicle.spawner",
+        "Vehicle Spawner",
+        "Browse verified vehicle classes and spawn a vehicle.",
+        Category::Vehicles,
+        "vehicle.spawner."
+    ));
+    r.add(makeGroupedAction(
+        "vehicle.spawner.quick.buffalo", "Quick Spawn: Buffalo",
         "Spawn and enter the verified Buffalo model.",
+        "Quick Spawns",
         Category::Vehicles,
         [] {
             return game().spawnVehicleByKey(
@@ -285,7 +294,7 @@ void registerVehicleMods() {
         }));
     for (const VehicleCatalogEntry& entry : vehicleCatalog) {
         r.add(makeGroupedAction(
-            std::string("vehicle.catalog.") +
+            std::string("vehicle.spawner.catalog.") +
                 std::to_string(entry.key),
             entry.name,
             std::string(entry.category) +
@@ -297,10 +306,10 @@ void registerVehicleMods() {
             }
         ));
     }
-    r.add(makeAction("vehicle.auto_drive", "Auto Drive",
+    r.add(makeSubmenu("vehicle.auto_drive", "Auto Drive",
         "Open auto-drive destination, speed, and style controls.",
         Category::Vehicles,
-        [] { return true; }));
+        "vehicle.auto_drive."));
     r.add(makeAction("vehicle.auto_drive.waypoint", "Auto Drive: Waypoint",
         "Drive the current car to the active waypoint.",
         Category::Vehicles,

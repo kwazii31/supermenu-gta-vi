@@ -983,26 +983,47 @@ void rebuildRegistryItems(const Tab& tab) {
             supermenu::registry().byCategory(tab.category);
     }
 
-    if (tab.category == supermenu::Category::Vehicles) {
+    if (!g_searchMode) {
+        std::vector<std::string> submenuPrefixes;
+        for (supermenu::Feature& feature :
+             supermenu::registry().all()) {
+            if (!feature.submenuPrefix.empty())
+                submenuPrefixes.push_back(feature.submenuPrefix);
+        }
+
         g_registryItems.erase(
             std::remove_if(
                 g_registryItems.begin(),
                 g_registryItems.end(),
-                [](supermenu::Feature* feature) {
-                    const bool autoDriveRow =
-                        feature->id.rfind(
-                            "vehicle.auto_drive.",
-                            0
-                        ) == 0;
-                    return g_submenuPrefix.empty()
-                        ? autoDriveRow
-                        : feature->id.rfind(
-                            g_submenuPrefix, 0
-                        ) != 0;
+                [&](supermenu::Feature* feature) {
+                    if (g_submenuPrefix.empty()) {
+                        return false;
+                    }
+                    return feature->id.rfind(
+                        g_submenuPrefix, 0
+                    ) != 0;
                 }
             ),
             g_registryItems.end()
         );
+
+        if (g_submenuPrefix.empty()) {
+            g_registryItems.erase(
+                std::remove_if(
+                    g_registryItems.begin(),
+                    g_registryItems.end(),
+                    [&](supermenu::Feature* feature) {
+                        for (const std::string& prefix :
+                             submenuPrefixes) {
+                            if (feature->id.rfind(prefix, 0) == 0)
+                                return true;
+                        }
+                        return false;
+                    }
+                ),
+                g_registryItems.end()
+            );
+        }
     }
 
     if (g_searchMode && !g_searchQuery.empty()) {
@@ -1495,10 +1516,10 @@ void handleMenuInput() {
                         ? "Feature unavailable"
                         : feature->unavailableReason.c_str()
                 );
-            } else if (feature->id == "vehicle.auto_drive") {
+            } else if (!feature->submenuPrefix.empty()) {
                 g_categoryCursor[g_tab] = g_selected;
                 g_categoryScroll[g_tab] = g_scroll;
-                g_submenuPrefix = "vehicle.auto_drive.";
+                g_submenuPrefix = feature->submenuPrefix;
                 g_submenuStack.push_back(g_submenuPrefix);
                 g_menuDirty = true;
                 g_selected = 0;
@@ -2063,13 +2084,17 @@ void drawMenu() {
                 )
         );
     } else if (!g_submenuStack.empty()) {
+        std::string submenuName = "SUBMENU";
+        for (supermenu::Feature& feature :
+             supermenu::registry().all()) {
+            if (feature.submenuPrefix == g_submenuStack.back())
+                submenuName = feature.name;
+        }
         snprintf(
             breadcrumb, sizeof(breadcrumb),
             "%s / %s",
             tab.name,
-            g_submenuStack.back().find("auto_drive") != std::string::npos
-                ? "AUTO DRIVE"
-                : "SUBMENU"
+            submenuName.c_str()
         );
     } else {
         snprintf(breadcrumb, sizeof(breadcrumb), "%s", tab.name);
