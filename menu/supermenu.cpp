@@ -45,11 +45,11 @@ constexpr DWORD KEY_CATEGORY_PREV = VK_PRIOR;
 constexpr DWORD KEY_CATEGORY_NEXT = VK_NEXT;
 
 constexpr float RUN_MULTIPLIER = 10.f;
-constexpr int MAX_VISIBLE = 8;
+constexpr int MAX_VISIBLE = 10;
 
-constexpr float MENU_X = 0.045f;
-constexpr float MENU_Y = 0.10f;
-constexpr float MENU_W = 0.43f;
+constexpr float MENU_X = 0.028f;
+constexpr float MENU_Y = 0.065f;
+constexpr float MENU_W = 0.38f;
 
 constexpr uint32_t COL_BG       = 0x11141CF2;
 constexpr uint32_t COL_ACCENT   = 0xF04550FF;
@@ -1861,11 +1861,11 @@ void drawMenu() {
     const float y = MENU_Y;
     const float w = (MENU_W + 0.045f) * scale;
 
-    constexpr float HEADER_H = 0.118f;
-    constexpr float TAB_H = 0.050f;
-    constexpr float ROW_H = 0.050f;
-    constexpr float DESC_H = 0.068f;
-    constexpr float FOOTER_H = 0.049f;
+    constexpr float HEADER_H = 0.078f;
+    constexpr float TAB_H = 0.036f;
+    constexpr float ROW_H = 0.036f;
+    constexpr float DESC_H = 0.052f;
+    constexpr float FOOTER_H = 0.036f;
 
     const float contentY = y + HEADER_H + TAB_H;
 
@@ -1949,43 +1949,43 @@ void drawMenu() {
 
     drawText(
         "SUPER",
-        x + 0.020f,
-        y + 0.018f,
-        0.030f,
+        x + 0.014f,
+        y + 0.011f,
+        0.022f,
         WHITE, 0
     );
 
     drawText(
         "MENU",
-        x + 0.108f,
-        y + 0.018f,
-        0.030f,
+        x + 0.082f,
+        y + 0.011f,
+        0.022f,
         RED, 0
     );
 
     drawText(
         "VICE CITY // NIGHT DRIVE SYSTEM",
-        x + 0.021f,
-        y + 0.060f,
-        0.012f,
+        x + 0.015f,
+        y + 0.043f,
+        0.009f,
         MUTED, 0
     );
 
     // Version indicator.
 
     roundedRect(
-        x + w - 0.086f,
-        y + 0.018f,
-        0.068f,
-        0.025f,
+        x + w - 0.064f,
+        y + 0.010f,
+        0.050f,
+        0.020f,
         PANEL2
     );
 
     drawText(
         "V2.0",
-        x + w - 0.052f,
-        y + 0.024f,
-        0.011f,
+        x + w - 0.039f,
+        y + 0.014f,
+        0.009f,
         RED, 1
     );
 
@@ -2017,7 +2017,7 @@ void drawMenu() {
 
     roundedRect(
         x + 0.020f + tabIndicator * tabWidth,
-        tabY + TAB_H - 0.011f,
+        tabY + TAB_H - 0.006f,
         tabWidth - 0.016f,
         0.0028f,
         withPulse(
@@ -2036,9 +2036,9 @@ void drawMenu() {
         if (active) {
             roundedRect(
                 tabX + 0.002f,
-                tabY + 0.009f,
+                tabY + 0.003f,
                 tabWidth - 0.004f,
-                TAB_H - 0.016f,
+                TAB_H - 0.006f,
                 PANEL2
             );
 
@@ -2057,8 +2057,8 @@ void drawMenu() {
         drawText(
             tabLabel,
             tabX + tabWidth / 2.f,
-            tabY + 0.020f,
-            0.0105f,
+            tabY + 0.012f,
+            0.008f,
             active ? WHITE : MUTED,
             1
         );
@@ -2103,8 +2103,8 @@ void drawMenu() {
     drawText(
         breadcrumb,
         x + 0.020f,
-        contentY + 0.010f,
-        0.016f,
+        contentY + 0.006f,
+        0.012f,
         WHITE, 0
     );
 
@@ -2120,8 +2120,8 @@ void drawMenu() {
     drawText(
         countText,
         x + w - 0.018f,
-        contentY + 0.013f,
-        0.010f,
+        contentY + 0.008f,
+        0.008f,
         MUTED, 2
     );
 
@@ -2147,8 +2147,8 @@ void drawMenu() {
         drawText(
             filterText,
             x + w / 2.f,
-            contentY + 0.011f,
-            0.010f,
+            contentY + 0.007f,
+            0.008f,
             RED, 1
         );
     }
@@ -2157,7 +2157,7 @@ void drawMenu() {
     // SELECTED ROW ANIMATION
     // ========================================================
 
-    const float rowsY = contentY + 0.032f;
+    const float rowsY = contentY + 0.024f;
 
     const float selectedY =
         rowsY + selectedLocal * ROW_H;
@@ -2222,8 +2222,8 @@ void drawMenu() {
         drawText(
             currentItemName(tab, index),
             x + 0.032f,
-            rowY + 0.015f,
-            0.0155f,
+            rowY + 0.010f,
+            0.0115f,
             selected ? WHITE : TEXT,
             0
         );
@@ -2233,8 +2233,8 @@ void drawMenu() {
             drawText(
                 g_registryItems[index]->group.c_str(),
                 x + w - 0.150f,
-                rowY + 0.017f,
-                0.0085f,
+                rowY + 0.011f,
+                0.007f,
                 selected ? PURPLE : MUTED,
                 2
             );
@@ -2393,24 +2393,24 @@ void drawMenu() {
         drawText(
             "SELECTED FEATURE",
             x + 0.024f,
-            descY + 0.012f,
-            0.009f,
+            descY + 0.008f,
+            0.007f,
             RED, 0
         );
 
         drawText(
             currentItemName(tab, g_selected),
             x + 0.024f,
-            descY + 0.029f,
-            0.012f,
+            descY + 0.020f,
+            0.010f,
             WHITE, 0
         );
 
         drawText(
             currentItemDescription(tab, g_selected),
             x + 0.024f,
-            descY + 0.047f,
-            0.0095f,
+            descY + 0.034f,
+            0.008f,
             MUTED, 0
         );
 
@@ -2418,8 +2418,8 @@ void drawMenu() {
             drawText(
                 "FAVORITE",
                 x + w - 0.020f,
-                descY + 0.013f,
-                0.009f,
+                descY + 0.008f,
+                0.007f,
                 RED, 2
             );
         }
@@ -2452,16 +2452,16 @@ void drawMenu() {
     drawText(
         "UP/DOWN  NAVIGATE",
         x + 0.031f,
-        footerY + 0.016f,
-        0.0095f,
+        footerY + 0.010f,
+        0.0075f,
         MUTED, 0
     );
 
     drawText(
         "ENTER  SELECT",
         x + w - 0.018f,
-        footerY + 0.016f,
-        0.0095f,
+        footerY + 0.010f,
+        0.0075f,
         WHITE, 2
     );
 
@@ -2470,8 +2470,8 @@ void drawMenu() {
             ? "PGUP/PGDN CATEGORY   F FAVORITE   F6 SAVED   / SEARCH   BACKSPACE BACK"
             : "LEFT/RIGHT TAB   X FAVORITE   Y SEARCH   BACKSPACE/B BACK",
         x + w / 2.f,
-        footerY + 0.031f,
-        0.008f,
+        footerY + 0.023f,
+        0.0065f,
         MUTED, 1
     );
 }
