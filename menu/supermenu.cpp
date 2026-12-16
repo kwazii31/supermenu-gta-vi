@@ -1264,6 +1264,17 @@ void menuKeyHandler(
     const bool select = key == KEY_SELECT || key == VK_NUMPAD5 || key == VK_GAMEPAD_A;
     const bool back = key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0 || key == VK_GAMEPAD_B;
 
+    if (key == VK_GAMEPAD_DPAD_LEFT && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 6) % 7;
+        g_pressSearch = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_RIGHT && tabs[g_tab].player) {
+        g_playerCategory = (g_playerCategory + 1) % 7;
+        g_pressSearch = true;
+        return;
+    }
+
     if (up || down || left || right) {
         bool& held = up ? g_navUpHeld : down ? g_navDownHeld :
                      left ? g_navLeftHeld : g_navRightHeld;
@@ -1381,9 +1392,27 @@ void menuKeyHandler(
 
     if (key == KEY_UP) g_pressUp = true;
     if (key == KEY_DOWN) g_pressDown = true;
-    if (key == KEY_LEFT || key == VK_GAMEPAD_LEFT_SHOULDER)
+    if (key == KEY_LEFT) {
+        if (tabs[g_tab].player) {
+            g_playerCategory =
+                (g_playerCategory + 6) % 7;
+            g_pressSearch = true;
+        } else {
+            g_pressLeft = true;
+        }
+    }
+    if (key == KEY_RIGHT) {
+        if (tabs[g_tab].player) {
+            g_playerCategory =
+                (g_playerCategory + 1) % 7;
+            g_pressSearch = true;
+        } else {
+            g_pressRight = true;
+        }
+    }
+    if (key == VK_GAMEPAD_LEFT_SHOULDER)
         g_pressLeft = true;
-    if (key == KEY_RIGHT || key == VK_GAMEPAD_RIGHT_SHOULDER)
+    if (key == VK_GAMEPAD_RIGHT_SHOULDER)
         g_pressRight = true;
     if (key == KEY_SELECT) g_pressSelect = true;
     if (key == KEY_FAVORITE) g_pressFavorite = true;
