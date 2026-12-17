@@ -313,11 +313,20 @@ public:
             return false;
 
         uint32_t token = taskTokenFor(kVehicleTaskHash);
-        if (!token)
+        if (!token) {
+            showNotification("Weapon give failed: async task unavailable");
             return false;
+        }
 
-        if (!giveInventoryItemRaw(ped, weaponHash, 0, token))
+        if (!nativeExists(kGiveItemAsync)) {
+            showNotification("Weapon give failed: SDK native unavailable");
             return false;
+        }
+
+        if (!giveInventoryItemRaw(ped, weaponHash, 0, token)) {
+            showNotification("Weapon give task refused");
+            return false;
+        }
 
         bool carrying = false;
         for (int i = 0; i < 30; ++i) {
@@ -349,6 +358,19 @@ public:
             0
         );
 
+        const bool owned =
+            WEAPON::HAS_PED_GOT_WEAPON(
+                ped,
+                static_cast<Hash>(weaponHash),
+                0,
+                FALSE
+            ) ||
+            carrying;
+        if (!owned) {
+            showNotification("Weapon not found in inventory");
+            return false;
+        }
+
         Hash ammoType =
             WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(
                 ped,
@@ -366,6 +388,7 @@ public:
                 0
             );
         }
+        showNotification("Weapon added to inventory");
         return true;
     }
 
