@@ -260,8 +260,6 @@ void registerWeaponMods() {
     for (const WeaponCatalogEntry& entry : weaponCatalog) {
         if (isNonWeaponTextEntry(entry.name))
             continue;
-        if (!WEAPON::IS_WEAPON_VALID(entry.hash))
-            continue;
         const char* group = weaponGroup(entry.name);
         if (std::string(group) == "Melee" ||
             std::string(group) == "Tools & Other")
