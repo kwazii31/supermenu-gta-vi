@@ -45,11 +45,11 @@ constexpr DWORD KEY_CATEGORY_PREV = VK_PRIOR;
 constexpr DWORD KEY_CATEGORY_NEXT = VK_NEXT;
 
 constexpr float RUN_MULTIPLIER = 10.f;
-constexpr int MAX_VISIBLE = 12;
+constexpr int MAX_VISIBLE = 10;
 
-constexpr float MENU_X = 0.665f;
+constexpr float MENU_X = 0.045f;
 constexpr float MENU_Y = 0.065f;
-constexpr float MENU_W = 0.30f;
+constexpr float MENU_W = 0.34f;
 
 constexpr uint32_t COL_BG       = 0x11141CF2;
 constexpr uint32_t COL_ACCENT   = 0xF04550FF;
@@ -1244,7 +1244,160 @@ void menuKeyHandler(
         return;
     }
 
+    if (key == VK_GAMEPAD_VIEW) {
+        g_viewHeld = !isUpNow;
+        return;
+    }
+    if (key == VK_GAMEPAD_Y) {
+        g_yHeld = !isUpNow;
+        if (!isUpNow && g_viewHeld) {
+            g_menuOpen = !g_menuOpen;
+            g_menuDirty = true;
+        }
+        return;
+    }
+
     if (!g_menuOpen) return;
+
+    if (key == VK_GAMEPAD_DPAD_UP) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressUp = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_DOWN) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressDown = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_LEFT) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_RIGHT) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_LEFT_SHOULDER) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_RIGHT_SHOULDER) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_A) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressSelect = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_B) {
+        if (!isUpNow && !wasDownBefore) {
+            if (!g_submenuPrefix.empty()) {
+                g_submenuStack.pop_back();
+                g_submenuPrefix = g_submenuStack.empty()
+                    ? std::string{}
+                    : g_submenuStack.back();
+                g_menuDirty = true;
+                g_selected = g_categoryCursor[g_tab];
+                g_scroll = g_categoryScroll[g_tab];
+            } else {
+                g_menuOpen = false;
+            }
+        }
+        return;
+    }
+    if (key == VK_GAMEPAD_X) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressFavorite = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_Y) {
+        if (!isUpNow && !wasDownBefore) {
+            g_searchMode = !g_searchMode;
+            g_searchQuery.clear();
+            g_pressSearch = true;
+        }
+        return;
+    }
+    if (key == VK_GAMEPAD_MENU) {
+        if (!isUpNow && !wasDownBefore)
+            g_menuOpen = false;
+        return;
+    }
+
+    if (key == VK_GAMEPAD_DPAD_UP) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressUp = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_DOWN) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressDown = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_LEFT) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_RIGHT) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_LEFT_SHOULDER) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_RIGHT_SHOULDER) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_A) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressSelect = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_B) {
+        if (!isUpNow && !wasDownBefore) {
+            if (!g_submenuPrefix.empty()) {
+                g_submenuStack.pop_back();
+                g_submenuPrefix = g_submenuStack.empty()
+                    ? std::string{}
+                    : g_submenuStack.back();
+                g_menuDirty = true;
+                g_selected = g_categoryCursor[g_tab];
+                g_scroll = g_categoryScroll[g_tab];
+            } else {
+                g_menuOpen = false;
+            }
+        }
+        return;
+    }
+    if (key == VK_GAMEPAD_X) {
+        if (!isUpNow && !wasDownBefore)
+            g_pressFavorite = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_Y) {
+        if (!isUpNow && !wasDownBefore) {
+            g_searchMode = !g_searchMode;
+            g_searchQuery.clear();
+            g_pressSearch = true;
+        }
+        return;
+    }
+    if (key == VK_GAMEPAD_MENU) {
+        if (!isUpNow && !wasDownBefore)
+            g_menuOpen = !g_menuOpen;
+        return;
+    }
     if (isUpNow || wasDownBefore)
         return;
 
@@ -1840,24 +1993,25 @@ void drawMenu() {
     const supermenu::MenuAppearance& appearance =
         supermenu::menuAppearance();
     const float scale = appearance.size;
-    const float w = 0.275f * scale;
+    const float w = 0.34f * scale;
     const float x = (appearance.positionX - w) +
         (1.f - g_menuOpenAnim) * 0.010f;
     const float y = appearance.positionY;
 
-    constexpr float HEADER_H = 0.056f;
-    constexpr float SUB_H    = 0.026f;
-    constexpr float ROW_H    = 0.030f;
-    constexpr float FOOTER_H = 0.024f;
-    constexpr float DESC_GAP = 0.003f;
-    constexpr float DESC_H   = 0.028f;
+    constexpr float HEADER_H = 0.076f;
+    constexpr float SUB_H    = 0.034f;
+    constexpr float ROW_H    = 0.042f;
+    constexpr float FOOTER_H = 0.034f;
+    constexpr float DESC_GAP = 0.004f;
+    constexpr float DESC_H   = 0.050f;
 
     const float subY    = y + HEADER_H;
     const float rowsY   = subY + SUB_H;
     const float listH   = ROW_H * visible;
     const float footerY = rowsY + listH;
     const float descY   = footerY + FOOTER_H + DESC_GAP;
-    const float totalH  = HEADER_H + SUB_H + listH + FOOTER_H;
+    const float totalH  = HEADER_H + SUB_H + listH +
+                          FOOTER_H + DESC_GAP + DESC_H;
 
     // ========================================================
     // COLORS
@@ -1902,8 +2056,8 @@ void drawMenu() {
     drawText(
         titleText.c_str(),
         x + w * 0.5f,
-        y + 0.014f,
-        0.022f,
+        y + 0.018f,
+        0.026f,
         WHITE,
         1
     );
@@ -1930,8 +2084,8 @@ void drawMenu() {
     drawText(
         breadcrumb,
         x + 0.008f,
-        subY + 0.006f,
-        0.0095f,
+        subY + 0.010f,
+        0.011f,
         ACCENT,
         0
     );
@@ -1941,8 +2095,8 @@ void drawMenu() {
     drawText(
         countText,
         x + w - 0.008f,
-        subY + 0.006f,
-        0.0095f,
+        subY + 0.010f,
+        0.011f,
         MUTED,
         2
     );
@@ -1992,8 +2146,8 @@ void drawMenu() {
         drawText(
             currentItemName(tab, index),
             x + 0.009f,
-            rowY + 0.0075f,
-            0.0115f,
+            rowY + 0.010f,
+            0.014f,
             rowTextCol,
             0
         );
@@ -2015,7 +2169,7 @@ void drawMenu() {
             tab.registry && g_registryItems[index]->type == supermenu::FeatureType::Slider;
 
         if (!currentItemAvailable(tab, index)) {
-            drawText("N/A", x + w - 0.009f, rowY + 0.008f, 0.0095f, OFF_COL, 2);
+            drawText("N/A", x + w - 0.009f, rowY + 0.010f, 0.011f, OFF_COL, 2);
         } else if (isToggle) {
             const float dotSize = 0.011f;
             const float dotX = x + w - 0.020f;
@@ -2027,9 +2181,9 @@ void drawMenu() {
         } else if (isSlider) {
             char valueText[24];
             snprintf(valueText, sizeof(valueText), "< %.2f >", g_registryItems[index]->value);
-            drawText(valueText, x + w - 0.009f, rowY + 0.008f, 0.0095f, rowTextCol, 2);
+            drawText(valueText, x + w - 0.009f, rowY + 0.010f, 0.011f, rowTextCol, 2);
         } else if (isSubmenu) {
-            drawText(">", x + w - 0.009f, rowY + 0.0075f, 0.0115f, rowTextCol, 2);
+            drawText(">", x + w - 0.009f, rowY + 0.010f, 0.013f, rowTextCol, 2);
         } else if (tab.registry && !g_registryItems[index]->group.empty()) {
             drawText(
                 g_registryItems[index]->group.c_str(),
@@ -2047,8 +2201,8 @@ void drawMenu() {
     // ========================================================
 
     drawRect(x, footerY, w, FOOTER_H, ACCENT);
-    drawText("^ v", x + w * 0.5f, footerY + 0.0055f, 0.009f, WHITE, 1);
-    drawText(countText, x + w - 0.008f, footerY + 0.0055f, 0.009f, WHITE, 2);
+    drawText("^ v", x + w * 0.5f, footerY + 0.009f, 0.011f, WHITE, 1);
+    drawText(countText, x + w - 0.008f, footerY + 0.009f, 0.011f, WHITE, 2);
 
     // ========================================================
     // DESCRIPTION BAR
@@ -2060,8 +2214,8 @@ void drawMenu() {
         drawText(
             currentItemDescription(tab, g_selected),
             x + 0.008f,
-            descY + 0.007f,
-            0.009f,
+            descY + 0.012f,
+            0.011f,
             TEXT,
             0
         );

@@ -11,7 +11,7 @@ struct MenuAppearance {
     float size = 1.f;
     int preset = 0;
     int shape = 0;
-    float positionX = 0.975f;
+    float positionX = 0.385f;
     float positionY = 0.055f;
     float accentRed = 1.f;
     float accentGreen = 0.36f;
