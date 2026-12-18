@@ -1252,13 +1252,10 @@ void menuKeyHandler(
     BOOL, BOOL wasDownBefore, BOOL isUpNow
 ) {
     if (key == KEY_MENU) {
-        if (isUpNow || wasDownBefore)
+        if (isUpNow)
             return;
-        const ULONGLONG now = GetTickCount64();
-        if (g_lastOpenToggle &&
-            now - g_lastOpenToggle < 250)
+        if (wasDownBefore)
             return;
-        g_lastOpenToggle = now;
         g_menuOpen = !g_menuOpen;
         g_menuDirty = true;
         g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
@@ -2599,6 +2596,11 @@ void superMenuScript() {
             g_menuOpen = !g_menuOpen;
             g_menuDirty = true;
             g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
+            showNotification(
+                g_menuOpen
+                    ? "Super Menu: F4 opened"
+                    : "Super Menu: F4 closed"
+            );
         }
         g_scriptF4WasDown = f4Down;
 
