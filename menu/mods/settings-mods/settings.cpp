@@ -35,7 +35,7 @@ bool setMenuPreset(int preset) {
     preset = std::clamp(preset, 0, 9);
     g_menuAppearance.preset = preset;
     static const float presets[10][3] = {
-        {1.f, 0.36f, 0.62f},
+        {0.66f, 0.12f, 0.20f},
         {0.31f, 0.86f, 0.77f},
         {0.65f, 0.34f, 0.96f},
         {1.f, 0.61f, 0.34f},

@@ -98,6 +98,7 @@ bool g_navRightHeld = false;
 bool g_viewHeld = false;
 bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
+ULONGLONG g_lastTabSwitch = 0;
 
 int g_selected = 0;
 int g_tab = 0;
@@ -1286,18 +1287,26 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_pressLeft = true;
         return;
     }
     if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_pressRight = true;
         return;
     }
     if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_pressLeft = true;
         return;
     }
     if (key == VK_GAMEPAD_RIGHT_SHOULDER || key == VK_NEXT) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_pressRight = true;
         return;
     }
@@ -1337,6 +1346,12 @@ void menuKeyHandler(
 }
 
 void changeTab(int direction) {
+    const ULONGLONG now = GetTickCount64();
+    if (g_lastTabSwitch &&
+        now - g_lastTabSwitch < 160)
+        return;
+    g_lastTabSwitch = now;
+
     g_categoryCursor[g_tab] = g_selected;
     g_categoryScroll[g_tab] = g_scroll;
     g_tab = (g_tab + direction + TAB_COUNT) % TAB_COUNT;
@@ -1794,7 +1809,61 @@ void drawNpcEsp() {
                 1
             );
         }
+
     }
+}
+
+void drawBlackHoleBackdrop(float pulse) {
+    drawRect(0.f, 0.f, 1.f, 1.f, 0x02030AFF);
+    drawRect(0.f, 0.f, 1.f, 0.055f, 0x070913F5);
+    drawRect(0.f, 0.945f, 1.f, 0.055f, 0x070913F5);
+
+    const float cx = 0.76f;
+    const float cy = 0.50f;
+    const float orbit = 0.018f +
+        0.004f * std::sin(pulse * 0.75f);
+
+    for (int i = 0; i < 18; ++i) {
+        const float angle =
+            pulse * (0.18f + (i % 3) * 0.025f) +
+            i * 0.45f;
+        const float radius = 0.035f + i * 0.004f;
+        const float x =
+            cx + std::cos(angle) * radius;
+        const float y =
+            cy + std::sin(angle) * orbit;
+        const uint32_t color =
+            i % 4 == 0
+                ? 0x6D1C31C0
+                : i % 3 == 0
+                    ? 0xB33A55A0
+                    : 0x20243AC0;
+        drawRect(x, y, 0.0022f, 0.0022f, color);
+    }
+
+    drawRect(cx - 0.055f, cy - 0.006f,
+        0.110f, 0.012f, 0x40101DFF);
+    drawRect(cx - 0.040f, cy - 0.004f,
+        0.080f, 0.008f, 0xC13A58B0);
+    drawRect(cx - 0.020f, cy - 0.020f,
+        0.040f, 0.040f, 0x000103FF);
+    drawRect(cx - 0.012f, cy - 0.012f,
+        0.024f, 0.024f, 0x000105FF);
+    drawRect(cx - 0.004f, cy - 0.004f,
+        0.008f, 0.008f, 0x090A10FF);
+}
+
+void drawAnimatedBlackHole(float x, float y,
+                           float pulse) {
+    drawRect(x - 0.004f, y - 0.004f,
+        0.008f, 0.008f, 0x000104FF);
+    const float offset =
+        0.0015f * std::sin(pulse * 2.5f);
+    drawRect(x - 0.012f, y - 0.002f,
+        0.024f, 0.004f, 0xA52B45D0);
+    drawRect(x - 0.002f + offset,
+        y - 0.012f, 0.004f, 0.024f,
+        0x6C1830D0);
 }
 
 void drawMenu() {
@@ -1818,6 +1887,8 @@ void drawMenu() {
 
     if (!navPrefs.reducedMotion)
         pulse += dt * 2.0f * navPrefs.animationSpeed;
+
+    drawBlackHoleBackdrop(pulse);
 
     Tab& tab = tabs[g_tab];
 
@@ -1865,7 +1936,7 @@ void drawMenu() {
     // ========================================================
 
     const uint32_t ACCENT   = (appearance.preset == 0)
-        ? 0x46D2E6FFu
+        ? 0xA91F32FFu
         : menuAccentColor();
     constexpr uint32_t BG       = 0x08080AE8;
     constexpr uint32_t SUB_BG   = 0x121216F4;
@@ -1887,6 +1958,11 @@ void drawMenu() {
 
     drawRect(x, y, w, HEADER_H, ACCENT);
     drawRect(x, y + HEADER_H - 0.002f, w, 0.002f, 0x00000044);
+    drawAnimatedBlackHole(
+        x + w - 0.028f,
+        y + 0.040f,
+        pulse
+    );
 
     std::string titleText = tabs[g_tab].name;
     if (g_searchMode) {
