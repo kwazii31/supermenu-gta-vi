@@ -27,6 +27,7 @@
 #include "ui/theme.h"
 #include "ui/components.h"
 #include "ui/slider_input.h"
+#include "spawners/font_catalog.h"
 
 namespace {
 
@@ -874,6 +875,16 @@ void registerFeatureModules() {
         }
     ));
     supermenu::loadRegistrySettings();
+    supermenu::MenuAppearance& appearance =
+        supermenu::menuAppearance();
+    setOverlayFont(
+        appearance.fontIndex >= 0 &&
+        appearance.fontIndex < fontCatalogCount
+            ? fontCatalog[appearance.fontIndex].name
+            : "Segoe UI"
+    );
+    setOverlayFontScale(appearance.fontScale);
+    setOverlayFontWeight(appearance.fontWeight);
 }
 
 void initializePlayerMods() {
