@@ -1,4 +1,3 @@
-
 #define NOMINMAX
 #include <windows.h>
 #include <algorithm>
@@ -1468,16 +1467,17 @@ void handleMenuInput() {
                 g_selected < static_cast<int>(g_registryItems.size())) {
                 supermenu::Feature* feature =
                     g_registryItems[g_selected];
-                if (feature->type == supermenu::FeatureType::Slider) {
-                    feature->value =
+                if (tab.category != supermenu::Category::Weapons &&
+                    feature->type == supermenu::FeatureType::Slider) {
+                    const float minimum =
+                        feature->minValue;
+                    const float next =
                         std::max(
-                            1.f,
+                            minimum,
                             feature->value - 1.f
                         );
-                    supermenu::registry().setValue(
-                        *feature,
-                        feature->value
-                    );
+                    if (supermenu::registry().setValue(*feature, next))
+                        feature->value = next;
                 }
             }
         } else {
@@ -1494,16 +1494,15 @@ void handleMenuInput() {
                 g_selected < static_cast<int>(g_registryItems.size())) {
                 supermenu::Feature* feature =
                     g_registryItems[g_selected];
-                if (feature->type == supermenu::FeatureType::Slider) {
-                    feature->value =
+                if (tab.category != supermenu::Category::Weapons &&
+                    feature->type == supermenu::FeatureType::Slider) {
+                    const float next =
                         std::min(
                             feature->maxValue,
                             feature->value + 1.f
                         );
-                    supermenu::registry().setValue(
-                        *feature,
-                        std::max(1.f, feature->value)
-                    );
+                    if (supermenu::registry().setValue(*feature, next))
+                        feature->value = next;
                 }
             }
         } else {
@@ -1561,7 +1560,8 @@ void handleMenuInput() {
         if (tab.registry) {
             auto* feature = g_registryItems[g_selected];
 
-            if (feature->type == supermenu::FeatureType::Slider) {
+            if (feature->type == supermenu::FeatureType::Slider &&
+                tab.category != supermenu::Category::Weapons) {
                 g_sliderEditMode = !g_sliderEditMode;
                 g_navLeftHeld = false;
                 g_navRightHeld = false;
@@ -1575,6 +1575,16 @@ void handleMenuInput() {
                         ? "Slider selected: use Left/Right"
                         : "Slider saved"
                 );
+                g_pressSelect = false;
+            } else if (feature->type ==
+                       supermenu::FeatureType::Slider &&
+                       tab.category == supermenu::Category::Weapons) {
+                const float next =
+                    feature->value >= feature->maxValue
+                        ? feature->minValue
+                        : feature->value + 1.f;
+                if (supermenu::registry().setValue(*feature, next))
+                    feature->value = next;
                 g_pressSelect = false;
             } else {
                 if (g_searchMode) {
@@ -2027,17 +2037,23 @@ void drawMenu() {
     // ========================================================
 
     const uint32_t ACCENT   = (appearance.preset == 0)
-        ? 0xA91F32FFu
+        ? 0xFF3D9AFFu   // hot pink, Vice City style
         : menuAccentColor();
-    constexpr uint32_t BG       = 0x08080AE8;
-    constexpr uint32_t SUB_BG   = 0x121216F4;
-    constexpr uint32_t SEL_BG   = 0xEAEAEAF5;
-    constexpr uint32_t SEL_TEXT = 0x101014FF;
+    constexpr uint32_t BG       = 0x0B0818EA;   // deep midnight purple
+    constexpr uint32_t BG_ALT   = 0x150F2AEA;   // alternate row shade
+    constexpr uint32_t SUB_BG   = 0x1A1236F4;
+    constexpr uint32_t SEL_BG   = 0xFFE6F2F5;   // soft pink highlight
+    constexpr uint32_t SEL_TEXT = 0x1A0A24FF;
     constexpr uint32_t WHITE    = 0xFFFFFFFF;
-    constexpr uint32_t TEXT     = 0xF0F0F4FF;
-    constexpr uint32_t MUTED    = 0x9A9AA6FF;
-    constexpr uint32_t ON_COL   = 0x4CE67CFF;
-    constexpr uint32_t OFF_COL  = 0xE05555FF;
+    constexpr uint32_t TEXT     = 0xF4F0FFFF;
+    constexpr uint32_t MUTED    = 0xA79FC4FF;
+    constexpr uint32_t ON_COL   = 0x2EF2C4FF;   // neon teal
+    constexpr uint32_t OFF_COL  = 0xFF6B81FF;
+    constexpr uint32_t GLOW     = 0x36D9F2FF;   // cyan trim
+
+    // Soft drop shadow
+    drawRect(x + 0.004f, y + 0.005f, w, totalH, 0x00000070);
+    drawRect(x + 0.002f, y + 0.0025f, w, totalH, 0x00000050);
 
     // Outer subtle border frame
     const uint32_t opacityAlpha =
@@ -2051,7 +2067,7 @@ void drawMenu() {
         y - 0.0015f,
         w + 0.003f,
         totalH + 0.003f,
-        (0x00000000u | (opacityAlpha << 24) | 0x00000000u)
+        (ACCENT & 0xFFFFFF00u) | 0x66u
     );
     drawRect(x, y, w, totalH, panelColor);
 
@@ -2063,7 +2079,33 @@ void drawMenu() {
         x, y, w, HEADER_H,
         (ACCENT & 0xFFFFFF00u) | opacityAlpha
     );
-    drawRect(x, y + HEADER_H - 0.002f, w, 0.002f, 0x00000044);
+    drawRect(x, y, w, 0.0025f, 0xFFFFFF55);                 // top highlight
+    drawRect(x, y + HEADER_H - 0.003f, w, 0.003f, GLOW);   // cyan underline
+
+    // Animated shimmer sweeping along the underline
+    if (!navPrefs.reducedMotion) {
+        const float segW = w * 0.14f;
+        const float sweep = std::fmod(pulse * 0.16f, 1.25f) - 0.10f;
+        const float px = x + sweep * w;
+        if (px >= x && px + segW <= x + w)
+            drawRect(px, y + HEADER_H - 0.003f, segW, 0.003f, 0xFFFFFFC0);
+    }
+
+    // Tab strip: one segment per tab, current tab lit up
+    {
+        const float gap = 0.003f;
+        const float stripX = x + 0.008f;
+        const float stripW = w - 0.016f;
+        const float segW = (stripW - gap * (TAB_COUNT - 1)) / float(TAB_COUNT);
+        const float stripY = y + HEADER_H - 0.011f;
+        for (int t = 0; t < TAB_COUNT; ++t) {
+            drawRect(
+                stripX + t * (segW + gap), stripY,
+                segW, 0.0035f,
+                t == g_tab ? WHITE : 0xFFFFFF30
+            );
+        }
+    }
     drawAnimatedBlackHole(
         x + w - 0.028f,
         y + 0.040f,
@@ -2137,11 +2179,27 @@ void drawMenu() {
     // HIGHLIGHTED ROW (exact alignment)
     // ========================================================
 
-    const float selectedY = rowsY + selectedLocal * ROW_H;
+    for (int i = 1; i < visible; i += 2) {
+        drawRect(
+            x, rowsY + i * ROW_H, w, ROW_H,
+            (BG_ALT & 0xFFFFFF00u) | opacityAlpha
+        );
+    }
+
+    if (navPrefs.reducedMotion) {
+        g_animatedSelected = selectedLocal;
+    } else {
+        g_animatedSelected += (selectedLocal - g_animatedSelected) *
+            (1.f - std::exp(-20.f * dt * navPrefs.animationSpeed));
+        if (std::fabs(selectedLocal - g_animatedSelected) < 0.002f)
+            g_animatedSelected = selectedLocal;
+    }
+    const float selectedY = rowsY + g_animatedSelected * ROW_H;
     drawRect(
         x, selectedY, w, ROW_H,
         (SEL_BG & 0xFFFFFF00u) | opacityAlpha
     );
+    drawRect(x, selectedY, 0.004f, ROW_H, ACCENT);          // accent edge bar
 
     // ========================================================
     // MOD LIST
@@ -2176,7 +2234,7 @@ void drawMenu() {
         const float rowY = rowsY + i * ROW_H;
         const bool selected = index == g_selected;
         const uint32_t rowTextCol = selected ? SEL_TEXT : TEXT;
-        const uint32_t rowMutedCol = selected ? 0x3A3A44FF : MUTED;
+        const uint32_t rowMutedCol = selected ? 0x5A3A58FF : MUTED;
 
         drawText(
             currentItemName(tab, index),
@@ -2206,13 +2264,16 @@ void drawMenu() {
         if (!currentItemAvailable(tab, index)) {
             drawText("N/A", x + w - 0.009f, rowY + 0.010f, type.footer, OFF_COL, 2);
         } else if (isToggle) {
-            const float dotSize = 0.011f;
-            const float dotX = x + w - 0.020f;
-            const float dotY = rowY + (ROW_H - dotSize) * 0.5f;
-            const uint32_t dotCol = enabled ? ON_COL : OFF_COL;
-            drawRect(dotX, dotY, dotSize * 0.72f, dotSize, dotCol);
-            drawRect(dotX + 0.0015f, dotY + 0.002f, dotSize * 0.72f - 0.003f, dotSize - 0.004f,
-                     enabled ? 0x9FF5B9FF : 0xF08A8AFF);
+            const float trackW = 0.026f;
+            const float trackH = 0.0105f;
+            const float trackX = x + w - trackW - 0.011f;
+            const float trackY = rowY + (ROW_H - trackH) * 0.5f;
+            const float knob = trackH - 0.003f;
+            roundedRect(trackX, trackY, trackW, trackH,
+                        enabled ? ON_COL : 0x4A4268FF);
+            roundedRect(
+                enabled ? trackX + trackW - knob - 0.0015f : trackX + 0.0015f,
+                trackY + 0.0015f, knob, knob, WHITE);
         } else if (isSlider) {
             char valueText[24];
             snprintf(valueText, sizeof(valueText), "< %.2f >", g_registryItems[index]->value);
@@ -2231,11 +2292,23 @@ void drawMenu() {
         }
     }
 
+    // Scrollbar
+    if (itemCount > visible && visible > 0) {
+        const float barX = x + w - 0.0035f;
+        const float maxScroll = float(itemCount - visible);
+        const float thumbH = std::max(0.012f, listH * float(visible) / float(itemCount));
+        const float thumbY = rowsY + (listH - thumbH) *
+            std::clamp(float(g_scroll) / maxScroll, 0.f, 1.f);
+        drawRect(barX, rowsY, 0.0025f, listH, 0xFFFFFF22);
+        drawRect(barX, thumbY, 0.0025f, thumbH, GLOW);
+    }
+
     // ========================================================
     // FOOTER BAR (Menyoo accent strip)
     // ========================================================
 
     drawRect(x, footerY, w, FOOTER_H, ACCENT);
+    drawRect(x, footerY, w, 0.0015f, GLOW);
     drawText("^ v", x + w * 0.5f, footerY + 0.009f, 0.011f, WHITE, 1);
     drawText(countText, x + w - 0.008f, footerY + 0.009f, 0.011f, WHITE, 2);
 
@@ -2245,7 +2318,7 @@ void drawMenu() {
 
     if (g_selected >= 0 && g_selected < itemCount) {
         drawRect(x, descY, w, DESC_H, SUB_BG);
-        drawRect(x, descY, 0.0025f, DESC_H, ACCENT);
+        drawRect(x, descY, 0.0030f, DESC_H, GLOW);
         drawText(
             currentItemDescription(tab, g_selected),
             x + 0.008f,
