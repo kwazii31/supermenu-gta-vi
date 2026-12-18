@@ -1231,10 +1231,9 @@ void menuKeyHandler(
     DWORD key, WORD, BYTE, BOOL,
     BOOL, BOOL wasDownBefore, BOOL isUpNow
 ) {
-    if (isUpNow || wasDownBefore)
-        return;
-
     if (key == KEY_MENU) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_menuOpen = !g_menuOpen;
         g_menuDirty = true;
         g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
@@ -1276,13 +1275,13 @@ void menuKeyHandler(
 
     if (key == VK_GAMEPAD_DPAD_UP || key == KEY_UP || key == VK_NUMPAD8) {
         g_navUpHeld = !isUpNow;
-        if (!isUpNow && !wasDownBefore)
+        if (!isUpNow)
             g_pressUp = true;
         return;
     }
     if (key == VK_GAMEPAD_DPAD_DOWN || key == KEY_DOWN || key == VK_NUMPAD2) {
         g_navDownHeld = !isUpNow;
-        if (!isUpNow && !wasDownBefore)
+        if (!isUpNow)
             g_pressDown = true;
         return;
     }
