@@ -11,7 +11,7 @@ struct MenuAppearance {
     float size = 1.f;
     int preset = 0;
     int shape = 0;
-    float positionX = 0.385f;
+    float positionX = 0.295f;
     float positionY = 0.055f;
     float accentRed = 1.f;
     float accentGreen = 0.36f;
@@ -19,8 +19,8 @@ struct MenuAppearance {
 };
 
 struct NavigationPreferences {
-    float repeatInitialMs = 350.f;
-    float repeatIntervalMs = 70.f;
+    float repeatInitialMs = 180.f;
+    float repeatIntervalMs = 28.f;
     bool wrapAround = true;
     bool reducedMotion = false;
     float animationSpeed = 1.f;

@@ -25,6 +25,8 @@
 #include "mods/protection-mods/protection_settings.h"
 #include "mods/settings-mods/wardrobe.h"
 #include "mods/settings-mods/settings.h"
+#include "ui/theme.h"
+#include "ui/components.h"
 
 namespace {
 
@@ -48,8 +50,8 @@ constexpr float RUN_MULTIPLIER = 10.f;
 constexpr int MAX_VISIBLE = 10;
 
 constexpr float MENU_X = 0.045f;
-constexpr float MENU_Y = 0.065f;
-constexpr float MENU_W = 0.34f;
+constexpr float MENU_Y = 0.055f;
+constexpr float MENU_W = 0.305f;
 
 constexpr uint32_t COL_BG       = 0x11141CF2;
 constexpr uint32_t COL_ACCENT   = 0xF04550FF;
@@ -1229,18 +1231,13 @@ void menuKeyHandler(
     DWORD key, WORD, BYTE, BOOL,
     BOOL, BOOL wasDownBefore, BOOL isUpNow
 ) {
+    if (isUpNow || wasDownBefore)
+        return;
+
     if (key == KEY_MENU) {
-        if (isUpNow || wasDownBefore) return;
         g_menuOpen = !g_menuOpen;
-        if (g_menuOpen) {
-            g_menuOpenAnim = 0.f;
-            g_menuDirty = true;
-        }
-        showNotification(
-            g_menuOpen
-                ? "Super Menu: opened"
-                : "Super Menu: closed"
-        );
+        g_menuDirty = true;
+        g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
         return;
     }
 
@@ -1248,164 +1245,23 @@ void menuKeyHandler(
         g_viewHeld = !isUpNow;
         return;
     }
-    if (key == VK_GAMEPAD_Y) {
-        g_yHeld = !isUpNow;
-        if (!isUpNow && g_viewHeld) {
-            g_menuOpen = !g_menuOpen;
-            g_menuDirty = true;
-        }
+    if (key == VK_GAMEPAD_Y && g_viewHeld) {
+        g_menuOpen = !g_menuOpen;
+        g_menuDirty = true;
+        g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
         return;
     }
 
-    if (!g_menuOpen) return;
-
-    if (key == VK_GAMEPAD_DPAD_UP) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressUp = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_DOWN) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressDown = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_LEFT) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressLeft = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_RIGHT) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressRight = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_LEFT_SHOULDER) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressLeft = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_RIGHT_SHOULDER) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressRight = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_A) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressSelect = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_B) {
-        if (!isUpNow && !wasDownBefore) {
-            if (!g_submenuPrefix.empty()) {
-                g_submenuStack.pop_back();
-                g_submenuPrefix = g_submenuStack.empty()
-                    ? std::string{}
-                    : g_submenuStack.back();
-                g_menuDirty = true;
-                g_selected = g_categoryCursor[g_tab];
-                g_scroll = g_categoryScroll[g_tab];
-            } else {
-                g_menuOpen = false;
-            }
-        }
-        return;
-    }
-    if (key == VK_GAMEPAD_X) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressFavorite = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_Y) {
-        if (!isUpNow && !wasDownBefore) {
-            g_searchMode = !g_searchMode;
-            g_searchQuery.clear();
-            g_pressSearch = true;
-        }
-        return;
-    }
-    if (key == VK_GAMEPAD_MENU) {
-        if (!isUpNow && !wasDownBefore)
-            g_menuOpen = false;
-        return;
-    }
-
-    if (key == VK_GAMEPAD_DPAD_UP) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressUp = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_DOWN) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressDown = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_LEFT) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressLeft = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_DPAD_RIGHT) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressRight = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_LEFT_SHOULDER) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressLeft = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_RIGHT_SHOULDER) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressRight = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_A) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressSelect = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_B) {
-        if (!isUpNow && !wasDownBefore) {
-            if (!g_submenuPrefix.empty()) {
-                g_submenuStack.pop_back();
-                g_submenuPrefix = g_submenuStack.empty()
-                    ? std::string{}
-                    : g_submenuStack.back();
-                g_menuDirty = true;
-                g_selected = g_categoryCursor[g_tab];
-                g_scroll = g_categoryScroll[g_tab];
-            } else {
-                g_menuOpen = false;
-            }
-        }
-        return;
-    }
-    if (key == VK_GAMEPAD_X) {
-        if (!isUpNow && !wasDownBefore)
-            g_pressFavorite = true;
-        return;
-    }
-    if (key == VK_GAMEPAD_Y) {
-        if (!isUpNow && !wasDownBefore) {
-            g_searchMode = !g_searchMode;
-            g_searchQuery.clear();
-            g_pressSearch = true;
-        }
-        return;
-    }
-    if (key == VK_GAMEPAD_MENU) {
-        if (!isUpNow && !wasDownBefore)
-            g_menuOpen = !g_menuOpen;
-        return;
-    }
-    if (isUpNow || wasDownBefore)
+    if (!g_menuOpen)
         return;
 
-    // Search typing / controls
     if (g_searchMode) {
         if (key == VK_BACK) {
             if (!g_searchQuery.empty())
                 g_searchQuery.pop_back();
+        } else if (key == VK_ESCAPE) {
+            g_searchMode = false;
+            g_searchQuery.clear();
         } else if ((key >= 'A' && key <= 'Z') ||
                    (key >= '0' && key <= '9') ||
                    key == VK_SPACE) {
@@ -1413,17 +1269,44 @@ void menuKeyHandler(
                 g_searchQuery.push_back(
                     char(key == VK_SPACE ? ' ' : key)
                 );
-        } else if (key == VK_ESCAPE) {
-            g_searchMode = false;
-            g_searchQuery.clear();
         }
-
         g_pressSearch = true;
         return;
     }
 
-    // Back
-    if (key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0) {
+    if (key == VK_GAMEPAD_DPAD_UP || key == KEY_UP || key == VK_NUMPAD8) {
+        g_navUpHeld = !isUpNow;
+        if (!isUpNow && !wasDownBefore)
+            g_pressUp = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_DOWN || key == KEY_DOWN || key == VK_NUMPAD2) {
+        g_navDownHeld = !isUpNow;
+        if (!isUpNow && !wasDownBefore)
+            g_pressDown = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
+        g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
+        g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
+        g_pressLeft = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_RIGHT_SHOULDER || key == VK_NEXT) {
+        g_pressRight = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_A || key == KEY_SELECT || key == VK_NUMPAD5) {
+        g_pressSelect = true;
+        return;
+    }
+    if (key == VK_GAMEPAD_B || key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0) {
         if (!g_submenuPrefix.empty()) {
             g_submenuStack.pop_back();
             g_submenuPrefix = g_submenuStack.empty()
@@ -1437,45 +1320,12 @@ void menuKeyHandler(
         }
         return;
     }
-
-    // Up/down: select rows
-    if (key == KEY_UP || key == VK_NUMPAD8) {
-        g_pressUp = true;
+    if (key == VK_GAMEPAD_X || key == KEY_FAVORITE) {
+        g_pressFavorite = true;
         return;
     }
-    if (key == KEY_DOWN || key == VK_NUMPAD2) {
-        g_pressDown = true;
-        return;
-    }
-
-    // Left/right: main tabs
-    if (key == KEY_LEFT) {
-        g_pressLeft = true;
-        return;
-    }
-    if (key == KEY_RIGHT) {
-        g_pressRight = true;
-        return;
-    }
-
-    if (key == VK_PRIOR) {
-        g_pressLeft = true;
-        return;
-    }
-    if (key == VK_NEXT) {
-        g_pressRight = true;
-        return;
-    }
-
-    // Enter: activate
-    if (key == KEY_SELECT || key == VK_NUMPAD5) {
-        g_pressSelect = true;
-        return;
-    }
-
-    // Search / favorites
-    if (key == KEY_SEARCH) {
-        g_searchMode = !g_searchMode;
+    if (key == VK_GAMEPAD_Y || key == KEY_SEARCH) {
+        g_searchMode = true;
         g_searchQuery.clear();
         g_pressSearch = true;
         return;
@@ -1483,10 +1333,6 @@ void menuKeyHandler(
     if (key == KEY_FAVORITES_VIEW) {
         g_favoritesOnly = !g_favoritesOnly;
         g_pressSearch = true;
-        return;
-    }
-    if (key == KEY_FAVORITE) {
-        g_pressFavorite = true;
         return;
     }
 }
@@ -1992,18 +1838,20 @@ void drawMenu() {
 
     const supermenu::MenuAppearance& appearance =
         supermenu::menuAppearance();
-    const float scale = appearance.size;
-    const float w = 0.34f * scale;
-    const float x = (appearance.positionX - w) +
+    const float scale = std::clamp(appearance.size, 0.85f, 1.25f);
+    supermenu::ui::Layout uiLayout = supermenu::ui::layout(scale);
+    supermenu::ui::Typography type = supermenu::ui::typography(scale);
+    const float w = uiLayout.width;
+    const float x = MENU_X +
         (1.f - g_menuOpenAnim) * 0.010f;
     const float y = appearance.positionY;
 
-    constexpr float HEADER_H = 0.076f;
-    constexpr float SUB_H    = 0.034f;
-    constexpr float ROW_H    = 0.042f;
-    constexpr float FOOTER_H = 0.034f;
-    constexpr float DESC_GAP = 0.004f;
-    constexpr float DESC_H   = 0.050f;
+    const float HEADER_H = uiLayout.header;
+    const float SUB_H = uiLayout.category;
+    const float ROW_H = uiLayout.row;
+    const float FOOTER_H = uiLayout.footer;
+    const float DESC_GAP = 0.004f * scale;
+    const float DESC_H = uiLayout.description;
 
     const float subY    = y + HEADER_H;
     const float rowsY   = subY + SUB_H;
@@ -2057,7 +1905,7 @@ void drawMenu() {
         titleText.c_str(),
         x + w * 0.5f,
         y + 0.018f,
-        0.026f,
+        type.brand,
         WHITE,
         1
     );
@@ -2085,7 +1933,7 @@ void drawMenu() {
         breadcrumb,
         x + 0.008f,
         subY + 0.010f,
-        0.011f,
+        type.section,
         ACCENT,
         0
     );
@@ -2096,7 +1944,7 @@ void drawMenu() {
         countText,
         x + w - 0.008f,
         subY + 0.010f,
-        0.011f,
+        type.section,
         MUTED,
         2
     );
@@ -2147,7 +1995,7 @@ void drawMenu() {
             currentItemName(tab, index),
             x + 0.009f,
             rowY + 0.010f,
-            0.014f,
+            type.feature,
             rowTextCol,
             0
         );
@@ -2169,7 +2017,7 @@ void drawMenu() {
             tab.registry && g_registryItems[index]->type == supermenu::FeatureType::Slider;
 
         if (!currentItemAvailable(tab, index)) {
-            drawText("N/A", x + w - 0.009f, rowY + 0.010f, 0.011f, OFF_COL, 2);
+            drawText("N/A", x + w - 0.009f, rowY + 0.010f, type.footer, OFF_COL, 2);
         } else if (isToggle) {
             const float dotSize = 0.011f;
             const float dotX = x + w - 0.020f;

@@ -14,7 +14,13 @@ namespace supermenu {
 
 namespace {
 MenuAppearance g_menuAppearance;
-NavigationPreferences g_navigationPreferences;
+NavigationPreferences g_navigationPreferences{
+    180.f,
+    28.f,
+    true,
+    false,
+    1.f
+};
 }
 
 MenuAppearance& menuAppearance() {
@@ -122,7 +128,7 @@ bool loadRegistrySettings() {
         if (line.rfind("#appearance|", 0) == 0) {
             std::istringstream fields(line.substr(12));
             float size = 1.f, red = 1.f, green = 0.36f, blue = 0.62f;
-            float positionX = 0.385f, positionY = 0.065f;
+            float positionX = 0.295f, positionY = 0.055f;
             int preset = 0, shape = 0;
             char separator = '|';
             fields >> size >> separator >> preset >> separator >> shape
@@ -136,7 +142,7 @@ bool loadRegistrySettings() {
             g_menuAppearance.accentBlue = std::clamp(blue, 0.f, 1.f);
             g_menuAppearance.positionX =
                 positionX > 0.7f
-                    ? 0.385f
+                    ? 0.295f
                     : std::clamp(positionX, 0.02f, 0.98f);
             g_menuAppearance.positionY = std::clamp(positionY, 0.02f, 0.75f);
             continue;
