@@ -95,6 +95,7 @@ bool g_navUpHeld = false;
 bool g_navDownHeld = false;
 bool g_navLeftHeld = false;
 bool g_navRightHeld = false;
+bool g_sliderEditMode = false;
 bool g_viewHeld = false;
 bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
@@ -1287,15 +1288,31 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
+        g_navLeftHeld = !isUpNow;
+        if (isUpNow)
+            g_navLeftHeld = false;
         if (isUpNow || wasDownBefore)
             return;
-        g_pressLeft = true;
+        if (g_sliderEditMode) {
+            g_pressLeft = true;
+            g_navLeftHeld = true;
+        } else {
+            g_pressLeft = true;
+        }
         return;
     }
     if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
+        g_navRightHeld = !isUpNow;
+        if (isUpNow)
+            g_navRightHeld = false;
         if (isUpNow || wasDownBefore)
             return;
-        g_pressRight = true;
+        if (g_sliderEditMode) {
+            g_pressRight = true;
+            g_navRightHeld = true;
+        } else {
+            g_pressRight = true;
+        }
         return;
     }
     if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
@@ -1315,6 +1332,13 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_B || key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0) {
+        if (g_sliderEditMode) {
+            g_sliderEditMode = false;
+            g_navLeftHeld = false;
+            g_navRightHeld = false;
+            showNotification("Slider saved");
+            return;
+        }
         if (!g_submenuPrefix.empty()) {
             g_submenuStack.pop_back();
             g_submenuPrefix = g_submenuStack.empty()
@@ -1398,6 +1422,10 @@ void handleMenuInput() {
     if (!g_navUpHeld) g_navRepeatAt[0] = 0;
     if (g_navDownHeld) repeatHeld(true, g_navRepeatAt[1], g_pressDown);
     if (!g_navDownHeld) g_navRepeatAt[1] = 0;
+    if (g_navLeftHeld) repeatHeld(true, g_navRepeatAt[2], g_pressLeft);
+    if (!g_navLeftHeld) g_navRepeatAt[2] = 0;
+    if (g_navRightHeld) repeatHeld(true, g_navRepeatAt[3], g_pressRight);
+    if (!g_navRightHeld) g_navRepeatAt[3] = 0;
 
     if (g_pressSearch) {
         g_menuDirty = true;
@@ -1408,12 +1436,66 @@ void handleMenuInput() {
     }
 
     if (g_pressLeft) {
-        changeTab(-1);
+        if (g_sliderEditMode) {
+            Tab& tab = tabs[g_tab];
+            if (tab.registry &&
+                g_selected >= 0 &&
+                g_selected < static_cast<int>(g_registryItems.size())) {
+                supermenu::Feature* feature =
+                    g_registryItems[g_selected];
+                if (feature->type == supermenu::FeatureType::Slider) {
+                    float step =
+                        feature->maxValue > 100.f
+                            ? 5.f
+                            : feature->maxValue > 10.f
+                                ? 1.f
+                                : 0.25f;
+                    feature->value =
+                        std::max(
+                            1.f,
+                            feature->value - step
+                        );
+                    supermenu::registry().setValue(
+                        *feature,
+                        feature->value
+                    );
+                }
+            }
+        } else {
+            changeTab(-1);
+        }
         g_pressLeft = false;
     }
 
     if (g_pressRight) {
-        changeTab(1);
+        if (g_sliderEditMode) {
+            Tab& tab = tabs[g_tab];
+            if (tab.registry &&
+                g_selected >= 0 &&
+                g_selected < static_cast<int>(g_registryItems.size())) {
+                supermenu::Feature* feature =
+                    g_registryItems[g_selected];
+                if (feature->type == supermenu::FeatureType::Slider) {
+                    float step =
+                        feature->maxValue > 100.f
+                            ? 5.f
+                            : feature->maxValue > 10.f
+                                ? 1.f
+                                : 0.25f;
+                    feature->value =
+                        std::min(
+                            feature->maxValue,
+                            feature->value + step
+                        );
+                    supermenu::registry().setValue(
+                        *feature,
+                        std::max(1.f, feature->value)
+                    );
+                }
+            }
+        } else {
+            changeTab(1);
+        }
         g_pressRight = false;
     }
 
@@ -1466,66 +1548,57 @@ void handleMenuInput() {
         if (tab.registry) {
             auto* feature = g_registryItems[g_selected];
 
-            if (g_searchMode) {
-                g_tab = tabForCategory(feature->category);
-                g_searchMode = false;
-                g_searchQuery.clear();
-                g_submenuPrefix.clear();
-                g_submenuStack.clear();
-                g_categoryCursor[g_tab] = 0;
-                g_categoryScroll[g_tab] = 0;
-                g_menuDirty = true;
-                rebuildRegistryItems(tabs[g_tab]);
-                for (size_t i = 0;
-                     i < g_registryItems.size();
-                     ++i) {
-                    if (g_registryItems[i]->id == feature->id) {
-                        g_selected = static_cast<int>(i);
-                        g_categoryCursor[g_tab] = g_selected;
-                        break;
-                    }
-                }
-                showNotification("Opened feature");
-                executed = true;
-            } else {
-
-            if (!feature->available) {
+            if (feature->type == supermenu::FeatureType::Slider) {
+                g_sliderEditMode = !g_sliderEditMode;
                 showNotification(
-                    feature->unavailableReason.empty()
-                        ? "Feature unavailable"
-                        : feature->unavailableReason.c_str()
+                    g_sliderEditMode
+                        ? "Slider selected: use Left/Right"
+                        : "Slider saved"
                 );
-            } else if (!feature->submenuPrefix.empty()) {
-                g_categoryCursor[g_tab] = g_selected;
-                g_categoryScroll[g_tab] = g_scroll;
-                g_submenuPrefix = feature->submenuPrefix;
-                g_submenuStack.push_back(g_submenuPrefix);
-                g_menuDirty = true;
-                g_selected = 0;
-                g_scroll = 0;
-                executed = true;
-            } else if (feature->type ==
-                       supermenu::FeatureType::Toggle) {
-                executed =
-                    supermenu::registry().toggle(*feature);
-            } else if (feature->type ==
-                       supermenu::FeatureType::Slider) {
-                executed =
-                    supermenu::registry().setValue(
-                        *feature,
-                        feature->value + 0.25f
-                    );
-                if (!executed &&
-                    feature->value >= feature->maxValue) {
-                    executed =
-                        supermenu::registry().setValue(
-                            *feature, feature->minValue
-                        );
-                }
+                g_pressSelect = false;
             } else {
-                executed =
-                    supermenu::registry().execute(*feature);
-            }
+                if (g_searchMode) {
+                    g_tab = tabForCategory(feature->category);
+                    g_searchMode = false;
+                    g_searchQuery.clear();
+                    g_submenuPrefix.clear();
+                    g_submenuStack.clear();
+                    g_categoryCursor[g_tab] = 0;
+                    g_categoryScroll[g_tab] = 0;
+                    g_menuDirty = true;
+                    rebuildRegistryItems(tabs[g_tab]);
+                    for (size_t i = 0; i < g_registryItems.size(); ++i) {
+                        if (g_registryItems[i]->id == feature->id) {
+                            g_selected = static_cast<int>(i);
+                            g_categoryCursor[g_tab] = g_selected;
+                            break;
+                        }
+                    }
+                    showNotification("Opened feature");
+                    executed = true;
+                } else if (!feature->available) {
+                    showNotification(
+                        feature->unavailableReason.empty()
+                            ? "Feature unavailable"
+                            : feature->unavailableReason.c_str()
+                    );
+                } else if (!feature->submenuPrefix.empty()) {
+                    g_categoryCursor[g_tab] = g_selected;
+                    g_categoryScroll[g_tab] = g_scroll;
+                    g_submenuPrefix = feature->submenuPrefix;
+                    g_submenuStack.push_back(g_submenuPrefix);
+                    g_menuDirty = true;
+                    g_selected = 0;
+                    g_scroll = 0;
+                    executed = true;
+                } else if (feature->type ==
+                           supermenu::FeatureType::Toggle) {
+                    executed =
+                        supermenu::registry().toggle(*feature);
+                } else {
+                    executed =
+                        supermenu::registry().execute(*feature);
+                }
             }
         } else if (tab.player) {
             player_mods::Mod& playerMod =
