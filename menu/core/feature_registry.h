@@ -108,7 +108,7 @@ public:
             return false;
 
         const float minimum =
-            std::max(1.f, feature.minValue);
+            feature.minValue;
         value = std::clamp(value, minimum, feature.maxValue);
         if (!feature.onValueChanged(value))
             return false;

@@ -27,6 +27,7 @@
 #include "mods/settings-mods/settings.h"
 #include "ui/theme.h"
 #include "ui/components.h"
+#include "ui/slider_input.h"
 
 namespace {
 
@@ -101,6 +102,10 @@ bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
 ULONGLONG g_lastTabSwitch = 0;
 ULONGLONG g_sliderHoldStart = 0;
+supermenu::ui::SliderInput g_sliderLeftRepeat;
+supermenu::ui::SliderInput g_sliderRightRepeat;
+bool g_leftWasHeld = false;
+bool g_rightWasHeld = false;
 
 int g_selected = 0;
 int g_tab = 0;
@@ -1291,31 +1296,29 @@ void menuKeyHandler(
     if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
         if (isUpNow) {
             g_navLeftHeld = false;
-            g_sliderHoldStart = 0;
+            g_sliderLeftRepeat.reset();
+            g_leftWasHeld = false;
             return;
         }
         if (wasDownBefore)
             return;
         g_pressLeft = true;
-        g_navLeftHeld = g_sliderEditMode;
-        g_sliderHoldStart = g_sliderEditMode
-            ? GetTickCount64()
-            : 0;
+        g_leftWasHeld = g_sliderEditMode;
+        g_sliderHoldStart = g_sliderEditMode ? GetTickCount64() : 0;
         return;
     }
     if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
         if (isUpNow) {
             g_navRightHeld = false;
-            g_sliderHoldStart = 0;
+            g_sliderRightRepeat.reset();
+            g_rightWasHeld = false;
             return;
         }
         if (wasDownBefore)
             return;
         g_pressRight = true;
-        g_navRightHeld = g_sliderEditMode;
-        g_sliderHoldStart = g_sliderEditMode
-            ? GetTickCount64()
-            : 0;
+        g_rightWasHeld = g_sliderEditMode;
+        g_sliderHoldStart = g_sliderEditMode ? GetTickCount64() : 0;
         return;
     }
     if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
@@ -1331,10 +1334,14 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_A || key == KEY_SELECT || key == VK_NUMPAD5) {
+        if (isUpNow || wasDownBefore)
+            return;
         g_pressSelect = true;
         return;
     }
     if (key == VK_GAMEPAD_B || key == VK_BACK || key == VK_ESCAPE || key == VK_NUMPAD0) {
+        if (isUpNow || wasDownBefore)
+            return;
         if (g_sliderEditMode) {
             g_sliderEditMode = false;
             g_navLeftHeld = false;
@@ -1429,17 +1436,20 @@ void handleMenuInput() {
     if (!g_navUpHeld) g_navRepeatAt[0] = 0;
     if (g_navDownHeld) repeatHeld(true, g_navRepeatAt[1], g_pressDown);
     if (!g_navDownHeld) g_navRepeatAt[1] = 0;
-    if (g_navLeftHeld && g_sliderHoldStart &&
-        now - g_sliderHoldStart >= 1500) {
-        repeatHeld(true, g_navRepeatAt[2], g_pressLeft);
-    } else if (!g_navLeftHeld) {
-        g_navRepeatAt[2] = 0;
-    }
-    if (g_navRightHeld && g_sliderHoldStart &&
-        now - g_sliderHoldStart >= 1500) {
-        repeatHeld(true, g_navRepeatAt[3], g_pressRight);
-    } else if (!g_navRightHeld) {
-        g_navRepeatAt[3] = 0;
+    if (g_sliderEditMode) {
+        if (g_leftWasHeld && g_sliderLeftRepeat.update(true))
+            g_pressLeft = true;
+        if (g_rightWasHeld && g_sliderRightRepeat.update(true))
+            g_pressRight = true;
+        if (!g_leftWasHeld)
+            g_sliderLeftRepeat.reset();
+        if (!g_rightWasHeld)
+            g_sliderRightRepeat.reset();
+    } else {
+        g_sliderLeftRepeat.reset();
+        g_sliderRightRepeat.reset();
+        g_leftWasHeld = false;
+        g_rightWasHeld = false;
     }
 
     if (g_pressSearch) {
@@ -1556,6 +1566,10 @@ void handleMenuInput() {
                 g_navLeftHeld = false;
                 g_navRightHeld = false;
                 g_sliderHoldStart = 0;
+                g_sliderLeftRepeat.reset();
+                g_sliderRightRepeat.reset();
+                g_leftWasHeld = false;
+                g_rightWasHeld = false;
                 showNotification(
                     g_sliderEditMode
                         ? "Slider selected: use Left/Right"
