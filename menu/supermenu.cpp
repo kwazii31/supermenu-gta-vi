@@ -1288,31 +1288,17 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
-        g_navLeftHeld = !isUpNow;
-        if (isUpNow)
-            g_navLeftHeld = false;
         if (isUpNow || wasDownBefore)
             return;
-        if (g_sliderEditMode) {
-            g_pressLeft = true;
-            g_navLeftHeld = true;
-        } else {
-            g_pressLeft = true;
-        }
+        g_pressLeft = true;
+        g_navLeftHeld = g_sliderEditMode;
         return;
     }
     if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
-        g_navRightHeld = !isUpNow;
-        if (isUpNow)
-            g_navRightHeld = false;
         if (isUpNow || wasDownBefore)
             return;
-        if (g_sliderEditMode) {
-            g_pressRight = true;
-            g_navRightHeld = true;
-        } else {
-            g_pressRight = true;
-        }
+        g_pressRight = true;
+        g_navRightHeld = g_sliderEditMode;
         return;
     }
     if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
@@ -1385,6 +1371,9 @@ void changeTab(int direction) {
     g_animatedSelected = 0.f;
     g_submenuPrefix.clear();
     g_submenuStack.clear();
+    g_sliderEditMode = false;
+    g_navLeftHeld = false;
+    g_navRightHeld = false;
     g_menuDirty = true;
 }
 
@@ -1444,16 +1433,10 @@ void handleMenuInput() {
                 supermenu::Feature* feature =
                     g_registryItems[g_selected];
                 if (feature->type == supermenu::FeatureType::Slider) {
-                    float step =
-                        feature->maxValue > 100.f
-                            ? 5.f
-                            : feature->maxValue > 10.f
-                                ? 1.f
-                                : 0.25f;
                     feature->value =
                         std::max(
                             1.f,
-                            feature->value - step
+                            feature->value - 1.f
                         );
                     supermenu::registry().setValue(
                         *feature,
@@ -1476,16 +1459,10 @@ void handleMenuInput() {
                 supermenu::Feature* feature =
                     g_registryItems[g_selected];
                 if (feature->type == supermenu::FeatureType::Slider) {
-                    float step =
-                        feature->maxValue > 100.f
-                            ? 5.f
-                            : feature->maxValue > 10.f
-                                ? 1.f
-                                : 0.25f;
                     feature->value =
                         std::min(
                             feature->maxValue,
-                            feature->value + step
+                            feature->value + 1.f
                         );
                     supermenu::registry().setValue(
                         *feature,
@@ -1550,6 +1527,8 @@ void handleMenuInput() {
 
             if (feature->type == supermenu::FeatureType::Slider) {
                 g_sliderEditMode = !g_sliderEditMode;
+                g_navLeftHeld = false;
+                g_navRightHeld = false;
                 showNotification(
                     g_sliderEditMode
                         ? "Slider selected: use Left/Right"
