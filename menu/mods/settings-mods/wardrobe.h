@@ -2,4 +2,5 @@
 
 namespace supermenu {
 void registerWardrobeMods();
+bool stayUndressedEnabled();
 }

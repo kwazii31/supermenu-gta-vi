@@ -205,6 +205,10 @@ void toggleGodMode(bool enabled) {
 
     if (!ped.valid()) return;
 
+    if (supermenu::stayUndressedEnabled()) {
+        _UNNAMED::_0x115D54F1C14FDA93(ped);
+    }
+
     ENTITY::SET_ENTITY_INVINCIBLE(
         ped, enabled ? TRUE : FALSE
     );

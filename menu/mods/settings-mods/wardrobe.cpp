@@ -14,6 +14,7 @@
 namespace supermenu {
 
 namespace {
+bool stayUndressed = false;
 
 #pragma pack(push, 1)
 struct Guid {
@@ -202,6 +203,10 @@ bool removeAllClothing() {
         if (result > 0)
             removed = true;
     }
+    Entity pedAgain =
+        PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (pedAgain.valid())
+        _UNNAMED::_0x115D54F1C14FDA93(pedAgain);
     return removed;
 }
 
@@ -249,6 +254,10 @@ void registerInventoryRows() {
 
 } // namespace
 
+bool stayUndressedEnabled() {
+    return stayUndressed;
+}
+
 void registerWardrobeMods() {
     auto& r = registry();
     r.add(makeSubmenu(
@@ -260,8 +269,8 @@ void registerWardrobeMods() {
     ));
     r.add(makeAction(
         "wardrobe.items.remove_all",
-        "Remove All Clothing",
-        "Unequip every currently worn owned wardrobe item.",
+        "Take Off Everything",
+        "Unequip owned clothes and strip the live character look.",
         Category::Settings,
         [] { return removeAllClothing(); }
     ));
@@ -285,6 +294,18 @@ void registerWardrobeMods() {
         "Restore worn flags from the last saved snapshot.",
         Category::Settings,
         [] { return restoreSnapshot(); }
+    ));
+    r.add(makeToggle(
+        "wardrobe.items.stay_undressed",
+        "Stay Undressed",
+        "Keep stripping clothes if the game puts them back.",
+        Category::Settings,
+        [](bool enabled) {
+            stayUndressed = enabled;
+            if (enabled)
+                removeAllClothing();
+            return true;
+        }
     ));
 }
 

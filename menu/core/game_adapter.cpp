@@ -303,8 +303,13 @@ public:
 
     bool giveWeapon(uint32_t weaponHash) override {
         Ped ped = player();
-        if (!ped.valid() || !WEAPON::IS_WEAPON_VALID(weaponHash))
+        if (!ped.valid())
             return false;
+
+        if (!WEAPON::IS_WEAPON_VALID(weaponHash)) {
+            showNotification("Not a valid weapon");
+            return false;
+        }
 
         if (WEAPON::IS_WEAPON_MELEE_WEAPON(weaponHash))
             return false;
