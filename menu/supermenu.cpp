@@ -27,7 +27,6 @@
 #include "ui/theme.h"
 #include "ui/components.h"
 #include "ui/slider_input.h"
-#include "spawners/font_catalog.h"
 
 namespace {
 
@@ -102,9 +101,6 @@ bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
 ULONGLONG g_lastTabSwitch = 0;
 ULONGLONG g_sliderHoldStart = 0;
-ULONGLONG g_lastOpenToggle = 0;
-bool g_scriptF4WasDown = false;
-bool g_scriptBackspaceWasDown = false;
 supermenu::ui::SliderInput g_sliderLeftRepeat;
 supermenu::ui::SliderInput g_sliderRightRepeat;
 bool g_leftWasHeld = false;
@@ -878,16 +874,6 @@ void registerFeatureModules() {
         }
     ));
     supermenu::loadRegistrySettings();
-    supermenu::MenuAppearance& appearance =
-        supermenu::menuAppearance();
-    setOverlayFont(
-        appearance.fontIndex >= 0 &&
-        appearance.fontIndex < fontCatalogCount
-            ? fontCatalog[appearance.fontIndex].name
-            : "Segoe UI"
-    );
-    setOverlayFontScale(appearance.fontScale);
-    setOverlayFontWeight(appearance.fontWeight);
 }
 
 void initializePlayerMods() {
@@ -1253,9 +1239,7 @@ void menuKeyHandler(
     BOOL, BOOL wasDownBefore, BOOL isUpNow
 ) {
     if (key == KEY_MENU) {
-        if (isUpNow)
-            return;
-        if (wasDownBefore)
+        if (isUpNow || wasDownBefore)
             return;
         g_menuOpen = !g_menuOpen;
         g_menuDirty = true;
@@ -2591,30 +2575,6 @@ void tickFeatures() {
 void superMenuScript() {
     for (;;) {
         WAIT(0);
-
-        const bool f4Down = (GetAsyncKeyState(KEY_MENU) & 0x8000) != 0;
-        if (f4Down && !g_scriptF4WasDown) {
-            g_menuOpen = !g_menuOpen;
-            g_menuDirty = true;
-            g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
-            showNotification(
-                g_menuOpen
-                    ? "Super Menu: F4 opened"
-                    : "Super Menu: F4 closed"
-            );
-        }
-        g_scriptF4WasDown = f4Down;
-
-        const bool backspaceDown =
-            (GetAsyncKeyState(VK_BACK) & 0x8000) != 0;
-        if (backspaceDown && !g_scriptBackspaceWasDown &&
-            !g_menuOpen) {
-            g_menuOpen = true;
-            g_menuDirty = true;
-            g_menuOpenAnim = 0.f;
-            showNotification("Super Menu: Backspace opened");
-        }
-        g_scriptBackspaceWasDown = backspaceDown;
 
         handleMenuInput();
         tickFeatures();
