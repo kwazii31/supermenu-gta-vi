@@ -104,6 +104,7 @@ ULONGLONG g_lastTabSwitch = 0;
 ULONGLONG g_sliderHoldStart = 0;
 ULONGLONG g_lastOpenToggle = 0;
 bool g_scriptF4WasDown = false;
+bool g_scriptBackspaceWasDown = false;
 supermenu::ui::SliderInput g_sliderLeftRepeat;
 supermenu::ui::SliderInput g_sliderRightRepeat;
 bool g_leftWasHeld = false;
@@ -2603,6 +2604,17 @@ void superMenuScript() {
             );
         }
         g_scriptF4WasDown = f4Down;
+
+        const bool backspaceDown =
+            (GetAsyncKeyState(VK_BACK) & 0x8000) != 0;
+        if (backspaceDown && !g_scriptBackspaceWasDown &&
+            !g_menuOpen) {
+            g_menuOpen = true;
+            g_menuDirty = true;
+            g_menuOpenAnim = 0.f;
+            showNotification("Super Menu: Backspace opened");
+        }
+        g_scriptBackspaceWasDown = backspaceDown;
 
         handleMenuInput();
         tickFeatures();
