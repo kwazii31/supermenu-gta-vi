@@ -37,6 +37,10 @@ void registerSettingsMods() {
         "Scale the complete menu from 75 to 135 percent.",
         Category::Settings, 0.75f, 1.35f,
         [](float value) { return setMenuSize(value); }));
+    r.add(makeSlider("settings.menu.opacity", "Menu Opacity",
+        "Adjust opacity for the entire menu.",
+        Category::Settings, 0.20f, 1.f,
+        [](float value) { return setMenuOpacity(value); }));
     r.add(makeSlider("settings.menu.position_x", "Menu Position X",
         "Move the menu horizontally.",
         Category::Settings, 0.02f, 0.98f,

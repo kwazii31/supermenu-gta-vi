@@ -76,6 +76,12 @@ bool setMenuAccent(float red, float green, float blue) {
     return true;
 }
 
+bool setMenuOpacity(float opacity) {
+    g_menuAppearance.opacity =
+        std::clamp(opacity, 0.20f, 1.f);
+    return true;
+}
+
 std::string settingsPath() {
     char path[MAX_PATH]{};
     if (FAILED(SHGetFolderPathA(
@@ -102,7 +108,8 @@ bool saveRegistrySettings() {
            << g_menuAppearance.accentGreen << '|'
            << g_menuAppearance.accentBlue << '|'
            << g_menuAppearance.positionX << '|'
-           << g_menuAppearance.positionY << '\n';
+           << g_menuAppearance.positionY << '|'
+           << g_menuAppearance.opacity << '\n';
     output << "#navigation|" << g_navigationPreferences.repeatInitialMs << '|'
            << g_navigationPreferences.repeatIntervalMs << '|'
            << (g_navigationPreferences.wrapAround ? 1 : 0) << '|'
@@ -129,11 +136,13 @@ bool loadRegistrySettings() {
             std::istringstream fields(line.substr(12));
             float size = 1.f, red = 1.f, green = 0.36f, blue = 0.62f;
             float positionX = 0.295f, positionY = 0.055f;
+            float opacity = 1.f;
             int preset = 0, shape = 0;
             char separator = '|';
             fields >> size >> separator >> preset >> separator >> shape
                    >> separator >> red >> separator >> green >> separator >> blue
-                   >> separator >> positionX >> separator >> positionY;
+                   >> separator >> positionX >> separator >> positionY
+                   >> separator >> opacity;
             g_menuAppearance.size = std::clamp(size, 0.75f, 1.35f);
             g_menuAppearance.preset = std::clamp(preset, -1, 9);
             g_menuAppearance.shape = std::clamp(shape, 0, 2);
@@ -145,6 +154,7 @@ bool loadRegistrySettings() {
                     ? 0.295f
                     : std::clamp(positionX, 0.02f, 0.98f);
             g_menuAppearance.positionY = std::clamp(positionY, 0.02f, 0.75f);
+            g_menuAppearance.opacity = std::clamp(opacity, 0.20f, 1.f);
             continue;
         }
         if (line.rfind("#navigation|", 0) == 0) {

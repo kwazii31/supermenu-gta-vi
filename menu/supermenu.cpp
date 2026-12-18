@@ -1961,8 +1961,6 @@ void drawMenu() {
     if (!navPrefs.reducedMotion)
         pulse += dt * 2.0f * navPrefs.animationSpeed;
 
-    drawBlackHoleBackdrop(pulse);
-
     Tab& tab = tabs[g_tab];
 
     constexpr int VISIBLE = MAX_VISIBLE;
@@ -2022,14 +2020,29 @@ void drawMenu() {
     constexpr uint32_t OFF_COL  = 0xE05555FF;
 
     // Outer subtle border frame
-    drawRect(x - 0.0015f, y - 0.0015f, w + 0.003f, totalH + 0.003f, 0x000000D0);
-    drawRect(x, y, w, totalH, BG);
+    const uint32_t opacityAlpha =
+        static_cast<uint32_t>(
+            std::clamp(appearance.opacity, 0.20f, 1.f) * 255.f
+        );
+    const uint32_t panelColor =
+        (BG & 0xFFFFFF00u) | opacityAlpha;
+    drawRect(
+        x - 0.0015f,
+        y - 0.0015f,
+        w + 0.003f,
+        totalH + 0.003f,
+        (0x00000000u | (opacityAlpha << 24) | 0x00000000u)
+    );
+    drawRect(x, y, w, totalH, panelColor);
 
     // ========================================================
     // HEADER BANNER
     // ========================================================
 
-    drawRect(x, y, w, HEADER_H, ACCENT);
+    drawRect(
+        x, y, w, HEADER_H,
+        (ACCENT & 0xFFFFFF00u) | opacityAlpha
+    );
     drawRect(x, y + HEADER_H - 0.002f, w, 0.002f, 0x00000044);
     drawAnimatedBlackHole(
         x + w - 0.028f,
@@ -2062,7 +2075,10 @@ void drawMenu() {
     // SUBHEADER / BREADCRUMB BAR
     // ========================================================
 
-    drawRect(x, subY, w, SUB_H, SUB_BG);
+    drawRect(
+        x, subY, w, SUB_H,
+        (SUB_BG & 0xFFFFFF00u) | opacityAlpha
+    );
 
     char breadcrumb[128];
     if (g_searchMode) {
@@ -2102,7 +2118,10 @@ void drawMenu() {
     // ========================================================
 
     const float selectedY = rowsY + selectedLocal * ROW_H;
-    drawRect(x, selectedY, w, ROW_H, SEL_BG);
+    drawRect(
+        x, selectedY, w, ROW_H,
+        (SEL_BG & 0xFFFFFF00u) | opacityAlpha
+    );
 
     // ========================================================
     // MOD LIST
