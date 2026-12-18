@@ -17,6 +17,9 @@ struct MenuAppearance {
     float accentGreen = 0.36f;
     float accentBlue = 0.62f;
     float opacity = 1.f;
+    int fontIndex = 0;
+    float fontScale = 1.f;
+    int fontWeight = 1;
 };
 
 struct NavigationPreferences {
@@ -35,4 +38,7 @@ bool setMenuShape(int shape);
 bool setMenuPosition(float x, float y);
 bool setMenuAccent(float red, float green, float blue);
 bool setMenuOpacity(float opacity);
+bool setMenuFont(int index);
+bool setMenuFontScale(float scale);
+bool setMenuFontWeight(int weight);
 }

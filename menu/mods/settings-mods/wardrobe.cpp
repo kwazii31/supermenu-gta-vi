@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace supermenu {
@@ -113,6 +114,61 @@ bool saveSnapshot() {
                << item.item << '|'
                << (item.worn ? 1 : 0) << '\n';
     return output.good();
+}
+
+bool restoreSnapshot() {
+    std::ifstream input(snapshotPath());
+    if (!input)
+        return false;
+
+    std::vector<std::pair<uint32_t, bool>> wanted;
+    std::string line;
+    while (std::getline(input, line)) {
+        std::istringstream fields(line);
+        std::string itemText, wornText;
+        if (!std::getline(fields, itemText, '|') ||
+            !std::getline(fields, wornText))
+            continue;
+        try {
+            uint32_t item =
+                static_cast<uint32_t>(std::stoul(itemText, nullptr, 16));
+            wanted.emplace_back(item, wornText == "1");
+        } catch (...) {
+            continue;
+        }
+    }
+    if (wanted.empty())
+        return false;
+
+    Entity ped =
+        PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!ped.valid())
+        return false;
+    const int inventory =
+        INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(ped);
+    if (inventory <= 0)
+        return false;
+
+    const std::vector<OutfitItem> owned = ownedItems();
+    bool restored = false;
+    for (const auto& target : wanted) {
+        for (const OutfitItem& item : owned) {
+            if (item.item != target.first)
+                continue;
+            Guid copy = item.guid;
+            const int result =
+                INVENTORY::_INVENTORY_EQUIP_ITEM_WITH_GUID(
+                    inventory,
+                    reinterpret_cast<Any>(&copy),
+                    target.second,
+                    static_cast<Hash>(item.item)
+                );
+            if (result > 0)
+                restored = true;
+            break;
+        }
+    }
+    return restored;
 }
 
 bool removeAllClothing() {
@@ -223,6 +279,12 @@ void registerWardrobeMods() {
         "Persist owned item IDs and worn flags read-only.",
         Category::Settings,
         [] { return saveSnapshot(); }
+    ));
+    r.add(makeAction(
+        "wardrobe.items.restore", "Restore Outfit Snapshot",
+        "Restore worn flags from the last saved snapshot.",
+        Category::Settings,
+        [] { return restoreSnapshot(); }
     ));
 }
 

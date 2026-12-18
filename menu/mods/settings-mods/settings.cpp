@@ -1,6 +1,8 @@
 #include "settings.h"
 
 #include "../../core/feature_registry.h"
+#include "../../../../vicemenu/sdk/inc/main.h"
+#include "../../spawners/font_catalog.h"
 
 #include <fstream>
 #include <algorithm>
@@ -82,6 +84,27 @@ bool setMenuOpacity(float opacity) {
     return true;
 }
 
+bool setMenuFont(int index) {
+    index = std::clamp(index, 0, fontCatalogCount - 1);
+    g_menuAppearance.fontIndex = index;
+    setOverlayFont(fontCatalog[index].name);
+    return true;
+}
+
+bool setMenuFontScale(float scale) {
+    g_menuAppearance.fontScale =
+        std::clamp(scale, 0.75f, 1.50f);
+    setOverlayFontScale(g_menuAppearance.fontScale);
+    return true;
+}
+
+bool setMenuFontWeight(int weight) {
+    g_menuAppearance.fontWeight =
+        std::clamp(weight, 0, 3);
+    setOverlayFontWeight(g_menuAppearance.fontWeight);
+    return true;
+}
+
 std::string settingsPath() {
     char path[MAX_PATH]{};
     if (FAILED(SHGetFolderPathA(
@@ -109,7 +132,10 @@ bool saveRegistrySettings() {
            << g_menuAppearance.accentBlue << '|'
            << g_menuAppearance.positionX << '|'
            << g_menuAppearance.positionY << '|'
-           << g_menuAppearance.opacity << '\n';
+           << g_menuAppearance.opacity << '|'
+           << g_menuAppearance.fontIndex << '|'
+           << g_menuAppearance.fontScale << '|'
+           << g_menuAppearance.fontWeight << '\n';
     output << "#navigation|" << g_navigationPreferences.repeatInitialMs << '|'
            << g_navigationPreferences.repeatIntervalMs << '|'
            << (g_navigationPreferences.wrapAround ? 1 : 0) << '|'
@@ -137,12 +163,15 @@ bool loadRegistrySettings() {
             float size = 1.f, red = 1.f, green = 0.36f, blue = 0.62f;
             float positionX = 0.295f, positionY = 0.055f;
             float opacity = 1.f;
+            float fontScale = 1.f;
             int preset = 0, shape = 0;
+            int fontIndex = 0, fontWeight = 1;
             char separator = '|';
             fields >> size >> separator >> preset >> separator >> shape
                    >> separator >> red >> separator >> green >> separator >> blue
                    >> separator >> positionX >> separator >> positionY
-                   >> separator >> opacity;
+                   >> separator >> opacity >> separator >> fontIndex
+                   >> separator >> fontScale >> separator >> fontWeight;
             g_menuAppearance.size = std::clamp(size, 0.75f, 1.35f);
             g_menuAppearance.preset = std::clamp(preset, -1, 9);
             g_menuAppearance.shape = std::clamp(shape, 0, 2);
@@ -155,6 +184,15 @@ bool loadRegistrySettings() {
                     : std::clamp(positionX, 0.02f, 0.98f);
             g_menuAppearance.positionY = std::clamp(positionY, 0.02f, 0.75f);
             g_menuAppearance.opacity = std::clamp(opacity, 0.20f, 1.f);
+            g_menuAppearance.fontIndex =
+                std::clamp(fontIndex, 0, fontCatalogCount - 1);
+            g_menuAppearance.fontScale =
+                std::clamp(fontScale, 0.75f, 1.50f);
+            g_menuAppearance.fontWeight =
+                std::clamp(fontWeight, 0, 3);
+            setMenuFont(g_menuAppearance.fontIndex);
+            setMenuFontScale(g_menuAppearance.fontScale);
+            setMenuFontWeight(g_menuAppearance.fontWeight);
             continue;
         }
         if (line.rfind("#navigation|", 0) == 0) {

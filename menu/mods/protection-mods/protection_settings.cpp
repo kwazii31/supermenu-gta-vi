@@ -2,6 +2,7 @@
 #include "../../core/feature_registry.h"
 #include "../../core/game_adapter.h"
 #include "../settings-mods/settings.h"
+#include "../../spawners/font_catalog.h"
 
 namespace supermenu {
 
@@ -41,6 +42,23 @@ void registerSettingsMods() {
         "Adjust opacity for the entire menu.",
         Category::Settings, 0.20f, 1.f,
         [](float value) { return setMenuOpacity(value); }));
+    r.add(makeSlider("settings.font.index", "Global Font",
+        "Choose a system font family.",
+        Category::Settings, 0.f,
+        static_cast<float>(fontCatalogCount - 1),
+        [](float value) {
+            return setMenuFont(static_cast<int>(value));
+        }));
+    r.add(makeSlider("settings.font.scale", "Global Text Size",
+        "Scale all overlay text.",
+        Category::Settings, 0.75f, 1.50f,
+        [](float value) { return setMenuFontScale(value); }));
+    r.add(makeSlider("settings.font.weight", "Font Weight",
+        "0=Light, 1=Normal, 2=Semibold, 3=Bold.",
+        Category::Settings, 0.f, 3.f,
+        [](float value) {
+            return setMenuFontWeight(static_cast<int>(value));
+        }));
     r.add(makeSlider("settings.menu.position_x", "Menu Position X",
         "Move the menu horizontally.",
         Category::Settings, 0.02f, 0.98f,
@@ -129,6 +147,24 @@ void registerSettingsMods() {
             navigationPreferences().reducedMotion = value;
             return true;
         }));
+
+    r.add(makeSubmenu(
+        "settings.font.presets",
+        "Font Presets",
+        "Browse 100+ system font families.",
+        Category::Settings,
+        "settings.font.presets."
+    ));
+    for (int i = 0; i < fontCatalogCount; ++i) {
+        r.add(makeGroupedAction(
+            "settings.font.presets." + std::to_string(i),
+            fontCatalog[i].name,
+            "Set the global menu font family.",
+            "Fonts",
+            Category::Settings,
+            [i] { return setMenuFont(i); }
+        ));
+    }
 
     const char* presets[] = {
         "Neon Rose", "Vice Mint", "Royal Purple",
