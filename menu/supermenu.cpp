@@ -103,6 +103,7 @@ ULONGLONG g_navRepeatAt[4]{};
 ULONGLONG g_lastTabSwitch = 0;
 ULONGLONG g_sliderHoldStart = 0;
 ULONGLONG g_lastOpenToggle = 0;
+bool g_scriptF4WasDown = false;
 supermenu::ui::SliderInput g_sliderLeftRepeat;
 supermenu::ui::SliderInput g_sliderRightRepeat;
 bool g_leftWasHeld = false;
@@ -2592,6 +2593,14 @@ void tickFeatures() {
 void superMenuScript() {
     for (;;) {
         WAIT(0);
+
+        const bool f4Down = (GetAsyncKeyState(KEY_MENU) & 0x8000) != 0;
+        if (f4Down && !g_scriptF4WasDown) {
+            g_menuOpen = !g_menuOpen;
+            g_menuDirty = true;
+            g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
+        }
+        g_scriptF4WasDown = f4Down;
 
         handleMenuInput();
         tickFeatures();
