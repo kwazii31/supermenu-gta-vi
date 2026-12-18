@@ -102,6 +102,7 @@ bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
 ULONGLONG g_lastTabSwitch = 0;
 ULONGLONG g_sliderHoldStart = 0;
+ULONGLONG g_lastOpenToggle = 0;
 supermenu::ui::SliderInput g_sliderLeftRepeat;
 supermenu::ui::SliderInput g_sliderRightRepeat;
 bool g_leftWasHeld = false;
@@ -1252,6 +1253,11 @@ void menuKeyHandler(
     if (key == KEY_MENU) {
         if (isUpNow || wasDownBefore)
             return;
+        const ULONGLONG now = GetTickCount64();
+        if (g_lastOpenToggle &&
+            now - g_lastOpenToggle < 250)
+            return;
+        g_lastOpenToggle = now;
         g_menuOpen = !g_menuOpen;
         g_menuDirty = true;
         g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
