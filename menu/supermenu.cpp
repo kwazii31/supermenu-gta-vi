@@ -100,6 +100,7 @@ bool g_viewHeld = false;
 bool g_yHeld = false;
 ULONGLONG g_navRepeatAt[4]{};
 ULONGLONG g_lastTabSwitch = 0;
+ULONGLONG g_sliderHoldStart = 0;
 
 int g_selected = 0;
 int g_tab = 0;
@@ -1288,17 +1289,33 @@ void menuKeyHandler(
         return;
     }
     if (key == VK_GAMEPAD_DPAD_LEFT || key == KEY_LEFT) {
-        if (isUpNow || wasDownBefore)
+        if (isUpNow) {
+            g_navLeftHeld = false;
+            g_sliderHoldStart = 0;
+            return;
+        }
+        if (wasDownBefore)
             return;
         g_pressLeft = true;
         g_navLeftHeld = g_sliderEditMode;
+        g_sliderHoldStart = g_sliderEditMode
+            ? GetTickCount64()
+            : 0;
         return;
     }
     if (key == VK_GAMEPAD_DPAD_RIGHT || key == KEY_RIGHT) {
-        if (isUpNow || wasDownBefore)
+        if (isUpNow) {
+            g_navRightHeld = false;
+            g_sliderHoldStart = 0;
+            return;
+        }
+        if (wasDownBefore)
             return;
         g_pressRight = true;
         g_navRightHeld = g_sliderEditMode;
+        g_sliderHoldStart = g_sliderEditMode
+            ? GetTickCount64()
+            : 0;
         return;
     }
     if (key == VK_GAMEPAD_LEFT_SHOULDER || key == VK_PRIOR) {
@@ -1322,6 +1339,7 @@ void menuKeyHandler(
             g_sliderEditMode = false;
             g_navLeftHeld = false;
             g_navRightHeld = false;
+            g_sliderHoldStart = 0;
             showNotification("Slider saved");
             return;
         }
@@ -1411,10 +1429,18 @@ void handleMenuInput() {
     if (!g_navUpHeld) g_navRepeatAt[0] = 0;
     if (g_navDownHeld) repeatHeld(true, g_navRepeatAt[1], g_pressDown);
     if (!g_navDownHeld) g_navRepeatAt[1] = 0;
-    if (g_navLeftHeld) repeatHeld(true, g_navRepeatAt[2], g_pressLeft);
-    if (!g_navLeftHeld) g_navRepeatAt[2] = 0;
-    if (g_navRightHeld) repeatHeld(true, g_navRepeatAt[3], g_pressRight);
-    if (!g_navRightHeld) g_navRepeatAt[3] = 0;
+    if (g_navLeftHeld && g_sliderHoldStart &&
+        now - g_sliderHoldStart >= 1500) {
+        repeatHeld(true, g_navRepeatAt[2], g_pressLeft);
+    } else if (!g_navLeftHeld) {
+        g_navRepeatAt[2] = 0;
+    }
+    if (g_navRightHeld && g_sliderHoldStart &&
+        now - g_sliderHoldStart >= 1500) {
+        repeatHeld(true, g_navRepeatAt[3], g_pressRight);
+    } else if (!g_navRightHeld) {
+        g_navRepeatAt[3] = 0;
+    }
 
     if (g_pressSearch) {
         g_menuDirty = true;
@@ -1529,6 +1555,7 @@ void handleMenuInput() {
                 g_sliderEditMode = !g_sliderEditMode;
                 g_navLeftHeld = false;
                 g_navRightHeld = false;
+                g_sliderHoldStart = 0;
                 showNotification(
                     g_sliderEditMode
                         ? "Slider selected: use Left/Right"
