@@ -546,6 +546,13 @@ public:
         if (!current.valid())
             return false;
 
+        const uint64_t currentModel =
+            ENTITY::GET_ENTITY_MODEL(current);
+        if (!controlledPlayer_.valid()) {
+            originalPlayer_ = current;
+            originalModelKey_ = currentModel;
+        }
+
         if (!vh::invoke<BOOL>(
                 0xF848F103C6D37271ull, modelKey) ||
             !vh::invoke<BOOL>(
@@ -620,7 +627,10 @@ public:
         PED::SET_PED_CONFIG_FLAG(replacement, 337, TRUE);
         PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 46, TRUE);
         PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 5, FALSE);
-        hideOriginalIfNeeded(current);
+        // Keep the original ped live and available for restoration.
+        ENTITY::SET_ENTITY_VISIBLE(current, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(current, TRUE, TRUE, TRUE);
+        ENTITY::FREEZE_ENTITY_POSITION(current, FALSE);
         if (currentVehicleBefore.valid())
             PED::SET_PED_INTO_VEHICLE(
                 replacement, currentVehicleBefore, -1
@@ -637,6 +647,81 @@ public:
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
         {
+            Vector3 position =
+                replacement.valid()
+                    ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
+                    : Vector3{0.f, 0.f, 0.f, 0.f};
+            const float heading =
+                replacement.valid()
+                    ? ENTITY::GET_ENTITY_HEADING(replacement)
+                    : 0.f;
+            Vehicle restoreVehicle =
+                replacement.valid() ? this->currentVehicle() : Vehicle{};
+
+            static constexpr uint64_t protagonistKeys[] = {
+                0x6B13B6B43F959856ull,
+                0xFBF1DAE41545B75Dull
+            };
+            for (uint64_t key : protagonistKeys) {
+                if (!vh::invoke<BOOL>(
+                        0xF848F103C6D37271ull, key))
+                    continue;
+                vh::invoke<void>(
+                    0x9DB903CF05D701C5ull, key, TRUE
+                );
+                bool loaded = false;
+                for (int i = 0; i < 100; ++i) {
+                    if (vh::invoke<BOOL>(
+                            0x622A2E49ED7C4747ull, key)) {
+                        loaded = true;
+                        break;
+                    }
+                    WAIT(50);
+                }
+                if (!loaded)
+                    continue;
+
+                Ped fallback{};
+                if (!spawnPed(
+                        key, position, heading, &fallback) ||
+                    !fallback.valid())
+                    continue;
+
+                BOOL changed =
+                    _UNNAMED::_0x0AB768C90340657C(
+                        PLAYER::GET_PLAYER_INDEX(),
+                        fallback, TRUE, TRUE, TRUE
+                    );
+                vh::invoke<void>(
+                    0xD742B065B5269106ull, key
+                );
+                if (changed) {
+                    ENTITY::SET_ENTITY_VISIBLE(fallback, TRUE);
+                    ENTITY::SET_ENTITY_COLLISION(
+                        fallback, TRUE, TRUE, TRUE
+                    );
+                    ENTITY::SET_ENTITY_MAX_HEALTH(fallback, 1000);
+                    ENTITY::SET_ENTITY_HEALTH(
+                        fallback, 1000, Entity{}, FALSE, FALSE
+                    );
+                    if (restoreVehicle.valid())
+                        PED::SET_PED_INTO_VEHICLE(
+                            fallback, restoreVehicle, -1
+                        );
+                    if (replacement.valid() &&
+                        replacement != fallback &&
+                        ENTITY::DOES_ENTITY_EXIST(replacement)) {
+                        ENTITY::SET_ENTITY_VISIBLE(replacement, FALSE);
+                        ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                            reinterpret_cast<Any>(&replacement)
+                        );
+                    }
+                    controlledPlayer_ = Ped{};
+                    originalPlayer_ = fallback;
+                    originalModelKey_ = key;
+                    return true;
+                }
+            }
             controlledPlayer_ = Ped{};
             return false;
         }
@@ -1315,6 +1400,7 @@ private:
     int autoDriveStyleIndex_ = 0;
     Ped originalPlayer_{};
     Ped controlledPlayer_{};
+    uint64_t originalModelKey_{};
 };
 
 SdkGameAdapter instance;
