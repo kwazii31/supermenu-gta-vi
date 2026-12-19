@@ -1,7 +1,8 @@
 param(
     [string]$ModsDir,
     [switch]$Auto,
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$InstallAll
 )
 $ErrorActionPreference = "Stop"
 $ScriptRoot = $PSScriptRoot
@@ -126,6 +127,7 @@ function Ensure-BuildTools {
 
 function Find-ModFolders {
     $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "AmericasLauncher\sources\vodka\target\release\mods"),
         (Join-Path $env:LOCALAPPDATA "larp\mods"),
         (Join-Path $env:APPDATA "larp\mods"),
         (Join-Path $env:LOCALAPPDATA "CNF-Larp-Community\mods"),
@@ -147,7 +149,9 @@ function Find-ModFolders {
         $resolved = Add-UniquePath $candidate
         if (!$resolved) { continue }
         $score = 100
-        if ($resolved -ieq (Join-Path $env:LOCALAPPDATA "larp\mods")) {
+        if ($resolved -ieq (Join-Path $env:LOCALAPPDATA "AmericasLauncher\sources\vodka\target\release\mods")) {
+            $score = 10000
+        } elseif ($resolved -ieq (Join-Path $env:LOCALAPPDATA "larp\mods")) {
             $score = 1000
         } elseif ($resolved -match "(?i)(larp-city|larpcity|larp-larp|Vodka-Larp)") {
             $score = 900
@@ -158,12 +162,13 @@ function Find-ModFolders {
     $scanRoots = @(
         $env:LOCALAPPDATA,
         $env:APPDATA,
-        (Join-Path $env:USERPROFILE "Documents")
+        (Join-Path $env:USERPROFILE "Documents"),
+        (Join-Path $env:LOCALAPPDATA "AmericasLauncher\sources\vodka")
     )
     foreach ($scanRoot in $scanRoots) {
         if (!$scanRoot -or !(Test-Path -LiteralPath $scanRoot)) { continue }
         try {
-            Get-ChildItem -LiteralPath $scanRoot -Directory -Recurse -Depth 4 -ErrorAction SilentlyContinue |
+            Get-ChildItem -LiteralPath $scanRoot -Directory -Recurse -Depth 8 -ErrorAction SilentlyContinue |
                 Where-Object {
                     $_.Name -ieq "mods" -or
                     $_.Name -match "(?i)(larp|cnf|vodka|larpcity|gta)"
@@ -255,7 +260,7 @@ if ($mods.Count -eq 0) {
 }
 
 $selected = $mods[0]
-if ($mods.Count -gt 1 -and !$Auto) {
+if ($mods.Count -gt 1 -and !$Auto -and !$InstallAll) {
     Write-Host ""
     Write-Host "Detected mod folders:" -ForegroundColor Yellow
     for ($i = 0; $i -lt $mods.Count; $i++) {
@@ -269,10 +274,19 @@ if ($mods.Count -gt 1 -and !$Auto) {
     }
 }
 
-$target = $selected.Path
+$targets = @()
+if ($InstallAll) {
+    $targets = @($mods | ForEach-Object { $_.Path } | Select-Object -Unique)
+} elseif (![string]::IsNullOrWhiteSpace($ModsDir)) {
+    $targets = @($selected.Path)
+} else {
+    $targets = @($selected.Path)
+}
 Write-Host ""
-Write-Host "Target mods folder:" -ForegroundColor Cyan
-Write-Host "  $target"
+Write-Host "Target mods folder(s):" -ForegroundColor Cyan
+foreach ($target in $targets) {
+    Write-Host "  $target"
+}
 
 $processes = @("GTA6","game_scarlett_master","ViceHook","Victory","Darner")
 $running = foreach ($name in $processes) {
@@ -297,23 +311,25 @@ if (!$Auto) {
 }
 if ($confirm -match "(?i)^n") { exit 2 }
 
-New-Item -ItemType Directory -Force $target | Out-Null
-$backup = Join-Path $target ".supermenu-backup"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$backupDir = Join-Path $backup $stamp
-New-Item -ItemType Directory -Force $backupDir | Out-Null
-
 $copied = @()
-foreach ($item in @(
-    [PSCustomObject]@{ Source = $artifacts.Dll; Name = "ViceHook.dll" },
-    [PSCustomObject]@{ Source = $artifacts.Asi; Name = "SuperMenu.asi" }
-)) {
-    $destination = Join-Path $target $item.Name
-    if (Test-Path -LiteralPath $destination) {
-        Copy-Item -LiteralPath $destination -Destination (Join-Path $backupDir $item.Name) -Force
+foreach ($target in $targets) {
+    New-Item -ItemType Directory -Force $target | Out-Null
+    $backup = Join-Path $target ".supermenu-backup"
+    $backupDir = Join-Path $backup $stamp
+    New-Item -ItemType Directory -Force $backupDir | Out-Null
+
+    foreach ($item in @(
+        [PSCustomObject]@{ Source = $artifacts.Dll; Name = "ViceHook.dll" },
+        [PSCustomObject]@{ Source = $artifacts.Asi; Name = "SuperMenu.asi" }
+    )) {
+        $destination = Join-Path $target $item.Name
+        if (Test-Path -LiteralPath $destination) {
+            Copy-Item -LiteralPath $destination -Destination (Join-Path $backupDir $item.Name) -Force
+        }
+        Copy-Item -LiteralPath $item.Source -Destination $destination -Force
+        $copied += $destination
     }
-    Copy-Item -LiteralPath $item.Source -Destination $destination -Force
-    $copied += $destination
 }
 
 Write-Host ""
