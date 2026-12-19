@@ -2875,9 +2875,9 @@ void drawWelcomePopup() {
         return;
 
     constexpr float x = 0.305f;
-    constexpr float y = 0.310f;
+    constexpr float y = 0.245f;
     constexpr float w = 0.390f;
-    constexpr float h = 0.380f;
+    constexpr float h = 0.510f;
     const uint32_t accent = themeAccent(uiPhase());
 
     softRect(0.0f, 0.0f, 1.0f, 1.0f,
@@ -2890,36 +2890,54 @@ void drawWelcomePopup() {
              (accent & 0xFFFFFF00u) | 0xF8u, 0.018f);
 
     drawText("WELCOME TO SUPER MENU :D",
-             x + 0.028f, y + 0.026f, 0.018f,
+             x + w * 0.5f, y + 0.026f, 0.018f,
              0xFFFFFFFFu, 1);
     drawText("Super Menu v1.5.2",
-             x + 0.028f, y + 0.112f, 0.023f,
+             x + w * 0.5f, y + 0.112f, 0.023f,
              0xFFFFFFFFu, 1);
-    drawText("THANK U SOOO MUCH FOR DOWNLOADING! I will keep updating, fixing bugs and adding new fetures very often! with this mod already at 60 downloads, this means the world to me! 60 isnt alot for meny people but as a small lil dev this has made my week :). If you would like to support me leave a comment question or bugs in the comments on gta6-mods.fr. Once again thanks for downloading!",
-             x + 0.028f, y + 0.152f, 0.023f,
+    drawText("THANK U SOOO MUCH FOR DOWNLOADING!",
+             x + w * 0.5f, y + 0.152f, 0.011f,
+             0xFFFFFFFFu, 1);
+    drawText("I will keep updating, fixing bugs,",
+             x + w * 0.5f, y + 0.178f, 0.010f,
+             0xFFFFFFFFu, 1);
+    drawText("and adding new features very often.",
+             x + w * 0.5f, y + 0.198f, 0.010f,
+             0xFFFFFFFFu, 1);
+    drawText("Your support means the world to me.",
+             x + w * 0.5f, y + 0.218f, 0.010f,
+             0xFFFFFFFFu, 1);
+    drawText("Leave comments or report bugs on gta6-mods.fr.",
+             x + w * 0.5f, y + 0.238f, 0.010f,
+             0xFFFFFFFFu, 1);
+    drawText("Once again, thanks for downloading!",
+             x + w * 0.5f, y + 0.258f, 0.010f,
              0xFFFFFFFFu, 1);
     drawText("F4 / View + Y: Open menu",
-             x + 0.028f, y + 0.192f, 0.012f,
-             0xE8E8EEFFu, 0);
+             x + w * 0.5f, y + 0.298f, 0.012f,
+             0xE8E8EEFFu, 1);
     drawText("D-Pad / Arrow Keys: Navigate",
-             x + 0.028f, y + 0.229f, 0.012f,
-             0xE8E8EEFFu, 0);
+             x + w * 0.5f, y + 0.322f, 0.012f,
+             0xE8E8EEFFu, 1);
     drawText("A / Enter: Select",
-             x + 0.028f, y + 0.266f, 0.012f,
-             0xE8E8EEFFu, 0);
+             x + w * 0.5f, y + 0.346f, 0.012f,
+             0xE8E8EEFFu, 1);
     drawText("B / Backspace: Back or close",
-             x + 0.028f, y + 0.303f, 0.012f,
-             0xE8E8EEFFu, 0);
+             x + w * 0.5f, y + 0.370f, 0.012f,
+             0xE8E8EEFFu, 1);
 
-    drawText("By dissmising this popup, you acknowledge that I am not responsible for any damages/data-loss caused by using this mod. this is a experimental mod and should be used at your own risk. its safe in my experience tho!",
-             x + 0.028f, y + 0.340f, 0.012f,
-             0xE8E8EEFFu, 0);
+    drawText("By dismissing this popup, you acknowledge",
+             x + w * 0.5f, y + 0.410f, 0.009f,
+             0xE8E8EEFFu, 1);
+    drawText("that this experimental mod is used at your own risk.",
+             x + w * 0.5f, y + 0.428f, 0.009f,
+             0xE8E8EEFFu, 1);
 
-    softRect(x + 0.028f, y + 0.342f, w - 0.056f, 0.044f,
+    softRect(x + 0.028f, y + 0.458f, w - 0.056f, 0.044f,
              (accent & 0xFFFFFF00u) | 0xF8u, 0.012f);
     
     drawText("ENTER / A  -  CONTINUE",
-             x + 0.103f, y + 0.352f, 0.012f,
+             x + w * 0.5f, y + 0.468f, 0.012f,
              0xFFFFFFFFu, 1);
 
 }
