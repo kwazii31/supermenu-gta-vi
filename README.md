@@ -6,7 +6,6 @@ built around the ViceHook SDK.
 ## Features
 
 - Player, vehicle, weapon, world, visual, teleport, protection, NPC, and settings tabs
-- NPC ESP and nearby-NPC controls
 - Vehicle, wanted-level, clothing, and menu customization controls
 - Keyboard and Xbox controller navigation
 - Backspace/B submenu and menu back navigation
@@ -19,7 +18,7 @@ built around the ViceHook SDK.
 - Universal registry search with exact-match ranking
 - Configurable navigation repeat, wraparound, animation speed, and reduced motion
 - Persistent favorites and feature values
-- Menyoo-style compact right-side menu layout
+- (not everything works!)
 
 ## Controls
 
