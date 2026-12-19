@@ -1563,12 +1563,9 @@ void rebuildRegistryItems(const Tab& tab) {
                 [&](supermenu::Feature* feature) {
                     if (g_submenuPrefix.empty())
                         return false;
-
                     if (feature->id.rfind(g_submenuPrefix, 0) != 0)
                         return true;
-                    const std::string rest =
-                        feature->id.substr(g_submenuPrefix.size());
-                    return rest.find('.') != std::string::npos;
+                    return false;
                 }
             ),
             g_registryItems.end()
