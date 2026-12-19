@@ -77,6 +77,21 @@ void registerVehicleMods() {
         "Lock or unlock the current vehicle.",
         Category::Vehicles,
         [](bool value) { return game().setVehicleLocked(value); }));
+    r.add(makeToggle("vehicle.seatbelt", "Seat Belt",
+        "Keep the player secured inside the current vehicle.",
+        Category::Vehicles,
+        [](bool value) {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            PED::SET_PED_CONFIG_FLAG(ped, 32, value);
+            PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(
+                ped, value ? 0 : 1
+            );
+            return true;
+        }));
     r.add(makeToggle("vehicle.strong", "Strong Vehicle",
         "Reinforce the current vehicle and its axles.",
         Category::Vehicles,

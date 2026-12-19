@@ -630,11 +630,25 @@ public:
     }
 
     bool restoreOriginalPlayer() override {
+        Ped replacement = controlledPlayer_.valid()
+            ? controlledPlayer_
+            : player();
+
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
             return false;
 
-        Ped replacement = controlledPlayer_;
+        Vector3 position =
+            replacement.valid()
+                ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
+                : ENTITY::GET_ENTITY_COORDS(originalPlayer_, TRUE);
+        const float heading =
+            replacement.valid()
+                ? ENTITY::GET_ENTITY_HEADING(replacement)
+                : ENTITY::GET_ENTITY_HEADING(originalPlayer_);
+        Vehicle restoreVehicle =
+            replacement.valid() ? this->currentVehicle() : Vehicle{};
+
         ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
         ENTITY::SET_ENTITY_COLLISION(
             originalPlayer_, TRUE, TRUE, TRUE
@@ -648,14 +662,52 @@ public:
         ENTITY::SET_ENTITY_CAN_BE_DAMAGED(
             originalPlayer_, TRUE
         );
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(
+            originalPlayer_,
+            Vector3{position.x, position.y, position.z, 0.f},
+            FALSE,
+            FALSE,
+            FALSE,
+            0.f
+        );
+        ENTITY::SET_ENTITY_HEADING(originalPlayer_, heading);
 
-        const BOOL changed =
-            _UNNAMED::_0x0AB768C90340657C(
-                PLAYER::GET_PLAYER_INDEX(),
-                originalPlayer_, TRUE, FALSE, FALSE
-            );
+        BOOL changed = FALSE;
+        for (int attempt = 0; attempt < 3 && !changed; ++attempt) {
+            if (attempt == 0) {
+                changed = _UNNAMED::_0x0AB768C90340657C(
+                    PLAYER::GET_PLAYER_INDEX(),
+                    originalPlayer_, TRUE, TRUE, TRUE
+                );
+            } else if (attempt == 1) {
+                changed = _UNNAMED::_0x0AB768C90340657C(
+                    PLAYER::GET_PLAYER_INDEX(),
+                    originalPlayer_, TRUE, FALSE, TRUE
+                );
+            } else {
+                changed = _UNNAMED::_0x0AB768C90340657C(
+                    PLAYER::GET_PLAYER_INDEX(),
+                    originalPlayer_, TRUE, FALSE, FALSE
+                );
+            }
+            if (!changed)
+                WAIT(50);
+        }
         if (!changed)
             return false;
+
+        ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(
+            originalPlayer_, TRUE, TRUE, TRUE
+        );
+        ENTITY::SET_ENTITY_MAX_HEALTH(originalPlayer_, 1000);
+        ENTITY::SET_ENTITY_HEALTH(
+            originalPlayer_, 1000, Entity{}, FALSE, FALSE
+        );
+        if (restoreVehicle.valid())
+            PED::SET_PED_INTO_VEHICLE(
+                originalPlayer_, restoreVehicle, -1
+            );
 
         if (replacement.valid() &&
             replacement != originalPlayer_ &&
