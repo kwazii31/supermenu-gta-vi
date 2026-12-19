@@ -636,7 +636,10 @@ public:
 
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
+        {
+            controlledPlayer_ = Ped{};
             return false;
+        }
 
         Vector3 position =
             replacement.valid()
@@ -690,11 +693,27 @@ public:
                     originalPlayer_, TRUE, FALSE, FALSE
                 );
             }
-            if (!changed)
+            if (!changed) {
                 WAIT(50);
+                ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
+                ENTITY::SET_ENTITY_COLLISION(
+                    originalPlayer_, TRUE, TRUE, TRUE
+                );
+            }
         }
-        if (!changed)
+        if (!changed) {
+            const BOOL emergency =
+                _UNNAMED::_0x0AB768C90340657C(
+                    PLAYER::GET_PLAYER_INDEX(),
+                    originalPlayer_, FALSE, TRUE, FALSE
+                );
+            changed = emergency;
+        }
+        if (!changed) {
+            controlledPlayer_ = Ped{};
+            originalPlayer_ = Ped{};
             return false;
+        }
 
         ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
         ENTITY::SET_ENTITY_COLLISION(

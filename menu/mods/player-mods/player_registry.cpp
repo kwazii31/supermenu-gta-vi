@@ -252,7 +252,15 @@ void registerPlayerMods() {
         "Revert to Original Character",
         "Return from an animal or ped transformation.",
         Category::Spawners,
-        [] { return game().restoreOriginalPlayer(); }
+        [] {
+            const bool restored = game().restoreOriginalPlayer();
+            showNotification(
+                restored
+                    ? "Original character restored"
+                    : "No original character to restore"
+            );
+            return restored;
+        }
     ));
 
     r.add(makeToggle("player.god", "God Mode", "Prevent player damage.",
