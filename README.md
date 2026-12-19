@@ -79,10 +79,11 @@ install.bat -WhatIf
 ## Safety
 
 This software is experimental and uses undocumented game interfaces. Use it only in
-authorized single-player/offline environments. Back up saves and do not use it in
-multiplayer or online play. Some features may be unstable or stop working after game
+authorized single-player/offline environments. Back up saves before playing bro.
+Some features may be unstable or stop working after game
 updates.
 
 ## License
 
+Im not responsible for any loss of files and stuff idk
 MIT License. See [LICENSE](LICENSE).
