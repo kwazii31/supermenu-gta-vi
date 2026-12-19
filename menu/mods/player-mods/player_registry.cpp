@@ -4,11 +4,215 @@
 #include "../../spawners/peds_catalog.h"
 #include "../../spawners/animals_catalog.h"
 #include "../../../../vicemenu/sdk/inc/natives.h"
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
 
 namespace supermenu {
 
+static std::string lowerAnimalText(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+        [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+    return text;
+}
+
+static const char* animalSubmenuPrefix(
+    const AnimalCatalogEntry& entry
+) {
+    const std::string name = lowerAnimalText(entry.name);
+    if (entry.category &&
+        std::strstr(entry.category, "/Amphibians/"))
+        return "player.animals.amphibians.";
+    if (entry.category &&
+        std::strstr(entry.category, "/Birds/"))
+        return "player.animals.birds.";
+    if (entry.category &&
+        std::strstr(entry.category, "/Reptiles/"))
+        return "player.animals.reptiles.";
+    if (entry.category &&
+        std::strstr(entry.category, "/Water"))
+        return "player.animals.sea.";
+
+    if (name.find("panther") != std::string::npos ||
+        name.find("tiger") != std::string::npos ||
+        name.find("lion") != std::string::npos ||
+        name.find("cat") != std::string::npos ||
+        name.find("cougar") != std::string::npos ||
+        name.find("leopard") != std::string::npos ||
+        name.find("bobcat") != std::string::npos ||
+        name.find("lynx") != std::string::npos ||
+        name.find("puma") != std::string::npos)
+        return "player.animals.cats.";
+
+    if (name.find("wolf") != std::string::npos ||
+        name.find("coyote") != std::string::npos ||
+        name.find("fox") != std::string::npos ||
+        name.find("jackal") != std::string::npos)
+        return "player.animals.canines.";
+
+    if (name.find("dog") != std::string::npos ||
+        name.find("bulldog") != std::string::npos ||
+        name.find("terrier") != std::string::npos ||
+        name.find("retriever") != std::string::npos ||
+        name.find("shepherd") != std::string::npos ||
+        name.find("collie") != std::string::npos ||
+        name.find("hound") != std::string::npos ||
+        name.find("pinscher") != std::string::npos ||
+        name.find("poodle") != std::string::npos ||
+        name.find("rottweiler") != std::string::npos ||
+        name.find("boxer") != std::string::npos ||
+        name.find("maltese") != std::string::npos ||
+        name.find("dachshund") != std::string::npos ||
+        name.find("chihuahua") != std::string::npos ||
+        name.find("malinois") != std::string::npos ||
+        name.find("doberman") != std::string::npos)
+        return "player.animals.dogs.";
+
+    return "player.animals.mammals.";
+}
+
 void registerPlayerMods() {
     auto& r = registry();
+
+    r.add(makeSubmenu(
+        "player.spawner",
+        "Player Transformation",
+        "Browse and transform into verified player and character models.",
+        Category::Spawners,
+        "player.spawner."
+    ));
+    r.add(makeAction(
+        "player.search.characters",
+        "Search Character Models",
+        "Search all player, character, and ped models.",
+        Category::Spawners,
+        [] { return true; }
+    ));
+    r.add(makeSubmenu(
+        "player.animals",
+        "Animal Transformation (304 Models)",
+        "Open the verified animal catalog to transform into 304 animal models.",
+        Category::Spawners,
+        "player.animals."
+    ));
+    r.add(makeAction(
+        "player.search.animals",
+        "Search Animal Models",
+        "Search all animal transformation models.",
+        Category::Spawners,
+        [] { return true; }
+    ));
+    r.add(makeSubmenu(
+        "player.animals.cats",
+        "Cats",
+        "Cats, panthers, lions, tigers, and other felines.",
+        Category::Spawners,
+        "player.animals.cats."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.dogs",
+        "Dogs",
+        "Dog breeds and canine companions.",
+        Category::Spawners,
+        "player.animals.dogs."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.canines",
+        "Wolves and Canines",
+        "Wolves, coyotes, foxes, and wild canines.",
+        Category::Spawners,
+        "player.animals.canines."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.sea",
+        "Sea Creatures",
+        "Marine mammals, dolphins, whales, sea turtles, and fish.",
+        Category::Spawners,
+        "player.animals.sea."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.birds",
+        "Birds",
+        "Birds, chickens, ducks, eagles, and other flying models.",
+        Category::Spawners,
+        "player.animals.birds."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.reptiles",
+        "Reptiles",
+        "Alligators, crocodiles, snakes, turtles, lizards, and iguanas.",
+        Category::Spawners,
+        "player.animals.reptiles."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.amphibians",
+        "Amphibians",
+        "Frogs and toads.",
+        Category::Spawners,
+        "player.animals.amphibians."
+    ));
+    r.add(makeSubmenu(
+        "player.animals.mammals",
+        "Other Mammals",
+        "Deer, horses, bears, primates, rodents, rabbits, and other mammals.",
+        Category::Spawners,
+        "player.animals.mammals."
+    ));
+    r.add(makeAction(
+        "player.random_animal",
+        "Random Animal",
+        "Transform into a random animal model.",
+        Category::Spawners,
+        [] {
+            if (sizeof(animalCatalog) == 0)
+                return false;
+            static bool seedInitialized = false;
+            if (!seedInitialized) {
+                std::srand(static_cast<unsigned>(
+                    GetTickCount64()
+                ));
+                seedInitialized = true;
+            }
+            const size_t index =
+                std::rand() % animalCatalogCount;
+            return game().transformPlayerByKey(
+                animalCatalog[index].key
+            );
+        }
+    ));
+    r.add(makeAction(
+        "player.random_character",
+        "Random Character",
+        "Transform into a random character or ped model.",
+        Category::Spawners,
+        [] {
+            if (sizeof(pedCatalog) == 0)
+                return false;
+            static bool seedInitialized = false;
+            if (!seedInitialized) {
+                std::srand(static_cast<unsigned>(
+                    GetTickCount64()
+                ));
+                seedInitialized = true;
+            }
+            const size_t index =
+                std::rand() % (sizeof(pedCatalog) /
+                               sizeof(pedCatalog[0]));
+            return game().transformPlayerByKey(
+                pedCatalog[index].key
+            );
+        }
+    ));
+    r.add(makeAction(
+        "player.revert_character",
+        "Revert to Original Character",
+        "Return from an animal or ped transformation.",
+        Category::Spawners,
+        [] { return game().restoreOriginalPlayer(); }
+    ));
 
     r.add(makeToggle("player.god", "God Mode", "Prevent player damage.",
         Category::Player, [](bool value) {
@@ -88,21 +292,6 @@ void registerPlayerMods() {
         Category::Player,
         [] { return game().animalFly(); }));
 
-    r.add(makeSubmenu(
-        "player.spawner",
-        "Player Model Spawner",
-        "Browse and transform into verified player and character models.",
-        Category::Player,
-        "player.spawner."
-    ));
-    r.add(makeSubmenu(
-        "player.animals",
-        "Animal Spawner",
-        "Browse and transform into verified animal models.",
-        Category::Player,
-        "player.animals."
-    ));
-
     for (const PedCatalogEntry& entry : pedCatalog) {
         r.add(makeGroupedAction(
             std::string("player.spawner.model.") +
@@ -111,7 +300,7 @@ void registerPlayerMods() {
             std::string(entry.category) + " - verified " +
                 entry.kind + " model",
             entry.category,
-            Category::Player,
+            Category::Spawners,
             [key = entry.key] {
                 return game().transformPlayerByKey(key);
             }
@@ -119,14 +308,15 @@ void registerPlayerMods() {
     }
 
     for (const AnimalCatalogEntry& entry : animalCatalog) {
+        const char* prefix = animalSubmenuPrefix(entry);
         r.add(makeGroupedAction(
-            std::string("player.animals.model.") +
+            std::string(prefix) + "model." +
                 std::to_string(entry.key),
             std::string("Animal: ") + entry.name,
             std::string(entry.category) +
                 " - verified animal transformation",
             entry.category,
-            Category::Player,
+            Category::Spawners,
             [key = entry.key] {
                 return game().transformPlayerByKey(key);
             }

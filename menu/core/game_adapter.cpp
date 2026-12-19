@@ -314,87 +314,72 @@ public:
         if (WEAPON::IS_WEAPON_MELEE_WEAPON(weaponHash))
             return false;
 
-        if (getGameVersion() != kKnownBuild)
-            return false;
-
-        uint32_t token = taskTokenFor(kVehicleTaskHash);
-        if (!token) {
-            showNotification("Weapon give failed: async task unavailable");
-            return false;
-        }
-
-        if (!nativeExists(kGiveItemAsync)) {
-            showNotification("Weapon give failed: SDK native unavailable");
-            return false;
-        }
-
-        if (!giveInventoryItemRaw(ped, weaponHash, 0, token)) {
-            showNotification("Weapon give task refused");
-            return false;
-        }
-
-        bool carrying = false;
-        for (int i = 0; i < 30; ++i) {
-            if (vh::invoke<BOOL>(0x2BD74AAD0D65E791ull, ped, static_cast<Hash>(weaponHash))) {
-                carrying = true;
-                break;
-            }
-            WAIT(0);
-        }
-
-        if (!carrying) {
-            giveInventoryItemRaw(ped, weaponHash, 1ull | (2ull << 32), token);
-            for (int i = 0; i < 30; ++i) {
-                if (vh::invoke<BOOL>(0x2BD74AAD0D65E791ull, ped, static_cast<Hash>(weaponHash))) {
-                    carrying = true;
-                    break;
+        const uint32_t token = taskTokenFor(kVehicleTaskHash);
+        if (token && nativeExists(kGiveItemAsync)) {
+            if (giveInventoryItemRaw(ped, weaponHash, 0, token)) {
+                bool carrying = false;
+                for (int i = 0; i < 30; ++i) {
+                    if (vh::invoke<BOOL>(0x2BD74AAD0D65E791ull,
+                            ped, static_cast<Hash>(weaponHash))) {
+                        carrying = true;
+                        break;
+                    }
+                    WAIT(0);
                 }
-                WAIT(0);
+
+                if (!carrying) {
+                    giveInventoryItemRaw(
+                        ped, weaponHash,
+                        1ull | (2ull << 32),
+                        token
+                    );
+                    for (int i = 0; i < 30; ++i) {
+                        if (vh::invoke<BOOL>(
+                                0x2BD74AAD0D65E791ull,
+                                ped,
+                                static_cast<Hash>(weaponHash))) {
+                            carrying = true;
+                            break;
+                        }
+                        WAIT(0);
+                    }
+                }
+
+                if (carrying) {
+                    WEAPON::SET_CURRENT_PED_WEAPON(
+                        ped,
+                        static_cast<Hash>(weaponHash),
+                        TRUE,
+                        0,
+                        FALSE,
+                        FALSE,
+                        0
+                    );
+                    Hash ammoType =
+                        WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(
+                            ped,
+                            static_cast<Hash>(weaponHash)
+                        );
+                    int maxAmmo = 0;
+                    if (WEAPON::GET_MAX_AMMO(
+                            ped,
+                            reinterpret_cast<Any>(&maxAmmo),
+                            static_cast<Hash>(weaponHash))) {
+                        WEAPON::SET_PED_AMMO_BY_TYPE(
+                            ped,
+                            ammoType,
+                            maxAmmo > 0 ? maxAmmo : 9999,
+                            0
+                        );
+                    }
+                    showNotification("Weapon added to inventory");
+                    return true;
+                }
             }
         }
 
-        WEAPON::SET_CURRENT_PED_WEAPON(
-            ped,
-            static_cast<Hash>(weaponHash),
-            TRUE,
-            0,
-            FALSE,
-            FALSE,
-            0
-        );
-
-        const bool owned =
-            WEAPON::HAS_PED_GOT_WEAPON(
-                ped,
-                static_cast<Hash>(weaponHash),
-                0,
-                FALSE
-            ) ||
-            carrying;
-        if (!owned) {
-            showNotification("Weapon not found in inventory");
-            return false;
-        }
-
-        Hash ammoType =
-            WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(
-                ped,
-                static_cast<Hash>(weaponHash)
-            );
-        int maxAmmo = 0;
-        if (WEAPON::GET_MAX_AMMO(
-                ped,
-                reinterpret_cast<Any>(&maxAmmo),
-                static_cast<Hash>(weaponHash))) {
-            WEAPON::SET_PED_AMMO_BY_TYPE(
-                ped,
-                ammoType,
-                maxAmmo > 0 ? maxAmmo : 9999,
-                0
-            );
-        }
-        showNotification("Weapon added to inventory");
-        return true;
+        showNotification("Weapon give task unavailable");
+        return false;
     }
 
     bool giveLoadout(int index) override {
@@ -555,7 +540,7 @@ public:
         const BOOL changed =
             _UNNAMED::_0x0AB768C90340657C(
                 PLAYER::GET_PLAYER_INDEX(),
-                replacement, TRUE, FALSE, FALSE
+                replacement, TRUE, TRUE, TRUE
             );
         vh::invoke<void>(
             0xD742B065B5269106ull, modelKey
@@ -567,6 +552,20 @@ public:
             return false;
         }
 
+        ENTITY::SET_ENTITY_MAX_HEALTH(replacement, 1000);
+        ENTITY::SET_ENTITY_HEALTH(
+            replacement, 1000, Entity{}, FALSE, FALSE
+        );
+        PED::SET_PED_CAN_RAGDOLL(replacement, TRUE);
+        PED::SET_PED_COMBAT_MOVEMENT(replacement, 2);
+        PED::SET_PED_KEEP_TASK(replacement, TRUE);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(replacement, TRUE);
+        PED::SET_PED_CONFIG_FLAG(replacement, 3, TRUE);
+        PED::SET_PED_CONFIG_FLAG(replacement, 27, TRUE);
+        PED::SET_PED_CONFIG_FLAG(replacement, 42, TRUE);
+        PED::SET_PED_CONFIG_FLAG(replacement, 337, TRUE);
+        PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 46, TRUE);
+        PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 5, FALSE);
         hideOriginalIfNeeded(current);
         if (currentVehicleBefore.valid())
             PED::SET_PED_INTO_VEHICLE(
@@ -932,6 +931,23 @@ public:
     void tick() override {
         Ped ped = player();
         if (!ped.valid()) return;
+        if (controlledPlayer_.valid() &&
+            ped == controlledPlayer_) {
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, TRUE);
+            PED::SET_PED_CONFIG_FLAG(ped, 3, TRUE);
+            PED::SET_PED_CONFIG_FLAG(ped, 27, TRUE);
+            PED::SET_PED_CONFIG_FLAG(ped, 42, TRUE);
+            PED::SET_PED_CONFIG_FLAG(ped, 337, TRUE);
+            PED::SET_PED_COMBAT_ATTRIBUTES(ped, 46, TRUE);
+            PED::SET_PED_COMBAT_ATTRIBUTES(ped, 5, FALSE);
+            PED::SET_PED_COMBAT_MOVEMENT(ped, 2);
+            PED::SET_PED_KEEP_TASK(ped, TRUE);
+            ENTITY::SET_ENTITY_HEALTH(
+                ped,
+                ENTITY::GET_ENTITY_MAX_HEALTH(ped, FALSE),
+                Entity{}, FALSE, FALSE
+            );
+        }
         tickAutoDrive(ped);
         if (teleportPending_) {
             Vector3 test{

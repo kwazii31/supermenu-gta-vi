@@ -145,7 +145,14 @@ function Find-ModFolders {
     $found = [System.Collections.Generic.Dictionary[string,int]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($candidate in $candidates) {
         $resolved = Add-UniquePath $candidate
-        if ($resolved) { $found[$resolved] = 100 }
+        if (!$resolved) { continue }
+        $score = 100
+        if ($resolved -ieq (Join-Path $env:LOCALAPPDATA "larp\mods")) {
+            $score = 1000
+        } elseif ($resolved -match "(?i)(larp-city|larpcity|larp-larp|Vodka-Larp)") {
+            $score = 900
+        }
+        $found[$resolved] = [Math]::Max($found[$resolved], $score)
     }
 
     $scanRoots = @(

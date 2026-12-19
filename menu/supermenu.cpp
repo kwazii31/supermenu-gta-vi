@@ -743,6 +743,7 @@ Mod settingsMods[] = {
 
 Tab tabs[] = {
     { "PLAYER", nullptr, 0, supermenu::Category::Player, true },
+    { "TRANSFORMATIONS", nullptr, 0, supermenu::Category::Spawners, false, true },
     { "VEHICLES", nullptr, 0, supermenu::Category::Vehicles, false, true },
     { "WEAPONS", nullptr, 0, supermenu::Category::Weapons, false, true },
     { "WORLD", nullptr, 0, supermenu::Category::World, false, true },
@@ -1556,20 +1557,27 @@ void rebuildRegistryItems(const Tab& tab) {
                 submenuPrefixes.push_back(feature.submenuPrefix);
         }
 
-        g_registryItems.erase(
-            std::remove_if(
-                g_registryItems.begin(),
-                g_registryItems.end(),
-                [&](supermenu::Feature* feature) {
-                    if (g_submenuPrefix.empty())
-                        return false;
-                    if (feature->id.rfind(g_submenuPrefix, 0) != 0)
-                        return true;
-                    return false;
-                }
-            ),
-            g_registryItems.end()
-        );
+        if (!g_submenuPrefix.empty()) {
+            g_registryItems.erase(
+                std::remove_if(
+                    g_registryItems.begin(),
+                    g_registryItems.end(),
+                    [&](supermenu::Feature* feature) {
+                        if (g_submenuPrefix ==
+                            "player.animals.") {
+                            return feature->submenuPrefix.empty() ||
+                                feature->id.rfind(
+                                    g_submenuPrefix, 0
+                                ) != 0;
+                        }
+                        return feature->id.rfind(
+                            g_submenuPrefix, 0
+                        ) != 0;
+                    }
+                ),
+                g_registryItems.end()
+            );
+        }
 
         if (g_submenuPrefix.empty()) {
             g_registryItems.erase(
@@ -1577,6 +1585,9 @@ void rebuildRegistryItems(const Tab& tab) {
                     g_registryItems.begin(),
                     g_registryItems.end(),
                     [&](supermenu::Feature* feature) {
+                        if (feature->id == "player.spawner" ||
+                            feature->id == "player.animals")
+                            return false;
                         for (const std::string& prefix :
                              submenuPrefixes) {
                             if (feature->id.rfind(prefix, 0) == 0)
@@ -1823,6 +1834,8 @@ void menuKeyHandler(
         return;
 
     if (g_searchMode) {
+        if (isUpNow || wasDownBefore)
+            return;
         if (key == VK_BACK) {
             if (!g_searchQuery.empty())
                 g_searchQuery.pop_back();
@@ -2162,6 +2175,15 @@ void handleMenuInput() {
                             ? "Feature unavailable"
                             : feature->unavailableReason.c_str()
                     );
+                } else if (feature->id == "player.search.characters" ||
+                           feature->id == "player.search.animals") {
+                    g_searchMode = true;
+                    g_searchQuery.clear();
+                    g_selected = 0;
+                    g_scroll = 0;
+                    g_menuDirty = true;
+                    showNotification("Search Character Models");
+                    executed = true;
                 } else if (!feature->submenuPrefix.empty()) {
                     g_categoryCursor[g_tab] = g_selected;
                     g_categoryScroll[g_tab] = g_scroll;
