@@ -59,6 +59,18 @@ void registerSettingsMods() {
         [](float value) {
             return setMenuFontWeight(static_cast<int>(value));
         }));
+    r.add(makeSlider("settings.menu.row_height", "Row Height",
+        "Adjust feature row spacing.",
+        Category::Settings, 0.75f, 1.50f,
+        [](float value) { return setMenuRowHeight(value); }));
+    r.add(makeSlider("settings.menu.text_spacing", "Text Spacing",
+        "Adjust letter and content spacing.",
+        Category::Settings, 0.75f, 1.50f,
+        [](float value) { return setMenuTextSpacing(value); }));
+    r.add(makeSlider("settings.menu.shadow", "Shadow Strength",
+        "Adjust the menu drop shadow.",
+        Category::Settings, 0.f, 1.f,
+        [](float value) { return setMenuShadow(value); }));
     r.add(makeSlider("settings.menu.position_x", "Menu Position X",
         "Move the menu horizontally.",
         Category::Settings, 0.02f, 0.98f,
@@ -170,9 +182,12 @@ void registerSettingsMods() {
         "Neon Rose", "Vice Mint", "Royal Purple",
         "Miami Orange", "Cyber Lime", "Redline",
         "Electric Blue", "Sunburst", "Hot Pink",
-        "Moonlight"
+        "Moonlight", "Crimson", "Cobalt",
+        "Emerald", "Bubblegum", "Gold",
+        "Ultraviolet", "Ice", "Silver",
+        "Obsidian", "Snow"
     };
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 20; ++i) {
         r.add(makeAction(
             "settings.preset." + std::to_string(i),
             std::string("Preset: ") + presets[i],

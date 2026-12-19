@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <cstdint>
 #include <string>
+#include <cstdlib>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "../../vicemenu/menu/run_speed.h"
@@ -44,6 +46,8 @@ constexpr DWORD KEY_SELECT = VK_RETURN;
 constexpr DWORD KEY_SEARCH = VK_OEM_2;
 constexpr DWORD KEY_FAVORITE = 'F';
 constexpr DWORD KEY_FAVORITES_VIEW = VK_F6;
+constexpr DWORD KEY_SPOT_SAVE = VK_F7;   // quick-save spot 1
+constexpr DWORD KEY_SPOT_GO   = VK_F8;   // quick-teleport to spot 1
 constexpr DWORD KEY_CATEGORY_PREV = VK_PRIOR;
 constexpr DWORD KEY_CATEGORY_NEXT = VK_NEXT;
 
@@ -751,6 +755,427 @@ Tab tabs[] = {
 
 constexpr int TAB_COUNT = (int)COUNT(tabs);
 
+// ============================================================
+// EXTRAS: toasts, saved spots, themes
+// ============================================================
+
+bool g_infoBar = false;
+bool g_radar = false;
+bool g_speedo = false;
+bool g_clean = false;
+bool g_presetActive = false;
+int g_cornerStyle = 1;   // 0 square, 1 soft, 2 round
+bool g_rainbow = false;
+bool g_espBoxes = true;
+float g_espRange = 200.f;
+int g_theme = 0;
+
+constexpr int THEME_COUNT = 7;
+const char* const THEME_NAMES[THEME_COUNT] = {
+    "Menu colors", "Vice Pink", "Ocean", "Mint",
+    "Sunset", "Violet", "Gold"
+};
+
+constexpr int SPOT_COUNT = 3;
+Vector3 g_spots[SPOT_COUNT]{};
+bool g_hasSpot[SPOT_COUNT]{};
+
+struct Toast {
+    std::string text;
+    ULONGLONG born;
+};
+std::vector<Toast> g_toasts;
+
+void pushToast(const std::string& text) {
+    if (g_toasts.size() >= 4)
+        g_toasts.erase(g_toasts.begin());
+    g_toasts.push_back({ text, GetTickCount64() });
+}
+
+uint32_t mixColor(uint32_t a, uint32_t b, float t) {
+    t = std::clamp(t, 0.f, 1.f);
+    uint32_t out = 0;
+    for (int shift = 24; shift >= 8; shift -= 8) {
+        const float ca = float((a >> shift) & 0xFFu);
+        const float cb = float((b >> shift) & 0xFFu);
+        out |= uint32_t(ca + (cb - ca) * t) << shift;
+    }
+    return out | 0xFFu;
+}
+
+uint32_t hueColor(float hue) {
+    hue = hue - std::floor(hue);
+    const float h6 = hue * 6.f;
+    const float f = h6 - std::floor(h6);
+    const float q = 1.f - f;
+    float r = 0.f, g = 0.f, b = 0.f;
+    switch (int(h6) % 6) {
+        case 0: r = 1.f; g = f;   b = 0.f; break;
+        case 1: r = q;   g = 1.f; b = 0.f; break;
+        case 2: r = 0.f; g = 1.f; b = f;   break;
+        case 3: r = 0.f; g = q;   b = 1.f; break;
+        case 4: r = f;   g = 0.f; b = 1.f; break;
+        default: r = 1.f; g = 0.f; b = q;  break;
+    }
+    return (uint32_t(r * 255.f) << 24) |
+           (uint32_t(g * 255.f) << 16) |
+           (uint32_t(b * 255.f) << 8) | 0xFFu;
+}
+
+void saveExtras();
+
+// Saved teleport spots (3 slots)
+template <int N>
+bool saveSpot() {
+    Ped player = PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!player.valid())
+        return false;
+    g_spots[N] = ENTITY::GET_ENTITY_COORDS(player, TRUE);
+    g_hasSpot[N] = true;
+    saveExtras();
+    pushToast("Spot " + std::to_string(N + 1) + " saved");
+    return true;
+}
+
+template <int N>
+bool goToSpot() {
+    if (!g_hasSpot[N]) {
+        pushToast("Spot " + std::to_string(N + 1) + " is empty");
+        return false;
+    }
+    Ped player = PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!player.valid())
+        return false;
+    ENTITY::SET_ENTITY_COORDS(
+        player,
+        g_spots[N],
+        FALSE,
+        FALSE,
+        FALSE,
+        FALSE,
+        -1.f
+    );
+    pushToast("Teleported to spot " + std::to_string(N + 1));
+    return true;
+}
+
+// ============================================================
+// LOOKS: 50 presets, 5 slots of your own, and saved settings
+// ============================================================
+
+// If the build ever complains about "submenuPrefix", change this
+// to 0 and the presets will appear as a plain list instead.
+#define SUPERMENU_PRESET_SUBMENU 1
+
+struct Look {
+    float r = 1.f, g = 0.24f, b = 0.60f;
+    float size = 1.f;
+    float opacity = 0.92f;
+    int shape = 1;      // menu shape setting: 0 square, 1 rounded, 2 round
+    int corner = 1;     // corner style used by the soft drawing
+    int art = 0;        // top artwork preset
+    bool used = false;
+};
+
+constexpr int PRESET_COUNT = 50;
+constexpr int CUSTOM_SLOTS = 5;
+Look g_custom[CUSTOM_SLOTS];
+
+struct BaseColor { const char* name; uint32_t rgb; };
+constexpr BaseColor BASE_COLORS[10] = {
+    { "Vice Pink",  0xFF3D9A }, { "Sunset",    0xFF8A3D },
+    { "Ocean",      0x3D9BFF }, { "Mint",      0x2EE6A8 },
+    { "Violet",     0xA855F7 }, { "Gold",      0xFFC83D },
+    { "Cherry",     0xE0315B }, { "Ice",       0x9AE6FF },
+    { "Lime",       0x9BE83D }, { "Bubblegum", 0xFF7EB6 }
+};
+
+struct StyleDef { const char* name; float size; float opacity; int corner; };
+constexpr StyleDef STYLES[5] = {
+    { "Soft",    1.00f, 0.92f, 1 },
+    { "Glass",   1.00f, 0.55f, 2 },
+    { "Sharp",   1.00f, 0.97f, 0 },
+    { "Compact", 0.85f, 0.92f, 1 },
+    { "Big",     1.20f, 0.92f, 2 }
+};
+
+Look presetLook(int i) {
+    i = std::clamp(i, 0, PRESET_COUNT - 1);
+    const BaseColor& base = BASE_COLORS[i / 5];
+    const StyleDef& style = STYLES[i % 5];
+    Look look;
+    look.r = float((base.rgb >> 16) & 0xFFu) / 255.f;
+    look.g = float((base.rgb >> 8) & 0xFFu) / 255.f;
+    look.b = float(base.rgb & 0xFFu) / 255.f;
+    look.size = style.size;
+    look.opacity = style.opacity;
+    look.corner = style.corner;
+    look.shape = style.corner;
+    look.art = (i / 5) % 4;
+    look.used = true;
+    return look;
+}
+
+std::string presetName(int i) {
+    return std::string(BASE_COLORS[i / 5].name) + " - " + STYLES[i % 5].name;
+}
+
+Look captureLook() {
+    const supermenu::MenuAppearance& a = supermenu::menuAppearance();
+    Look look;
+    look.r = float(a.accentRed);
+    look.g = float(a.accentGreen);
+    look.b = float(a.accentBlue);
+    look.size = float(a.size);
+    look.opacity = float(a.opacity);
+    look.shape = int(a.shape);
+    look.corner = g_cornerStyle;
+    look.art = int(a.preset);
+    look.used = true;
+    return look;
+}
+
+void applyLookQuiet(const Look& look) {
+    supermenu::MenuAppearance& a = supermenu::menuAppearance();
+    a.accentRed   = static_cast<decltype(a.accentRed)>(std::clamp(look.r, 0.f, 1.f));
+    a.accentGreen = static_cast<decltype(a.accentGreen)>(std::clamp(look.g, 0.f, 1.f));
+    a.accentBlue  = static_cast<decltype(a.accentBlue)>(std::clamp(look.b, 0.f, 1.f));
+    a.size        = static_cast<decltype(a.size)>(std::clamp(look.size, 0.85f, 1.25f));
+    a.opacity     = static_cast<decltype(a.opacity)>(std::clamp(look.opacity, 0.20f, 1.f));
+    a.shape       = static_cast<decltype(a.shape)>(std::clamp(look.shape, 0, 2));
+    a.preset      = static_cast<decltype(a.preset)>(std::max(look.art, 0));
+    g_cornerStyle = std::clamp(look.corner, 0, 2);
+    g_theme = 0;
+    g_presetActive = true;
+}
+
+// ---------- saved settings (SuperMenu_settings.ini, next to the plugin) ----------
+
+std::string iniPath() {
+    char path[MAX_PATH]{};
+    GetModuleFileNameA(g_module, path, MAX_PATH);
+    std::string full(path);
+    const size_t slash = full.find_last_of("\\/");
+    const std::string folder =
+        slash == std::string::npos ? std::string() : full.substr(0, slash + 1);
+    return folder + "SuperMenu_settings.ini";
+}
+
+void iniPut(const std::string& file, const char* section,
+            const char* key, const std::string& value) {
+    WritePrivateProfileStringA(section, key, value.c_str(), file.c_str());
+}
+
+std::string iniGet(const std::string& file, const char* section,
+                   const char* key) {
+    char buffer[64]{};
+    GetPrivateProfileStringA(section, key, "", buffer, sizeof(buffer), file.c_str());
+    return std::string(buffer);
+}
+
+std::string fmtFloat(float v) {
+    char text[32];
+    snprintf(text, sizeof(text), "%.4f", v);
+    return text;
+}
+
+float iniFloat(const std::string& file, const char* s, const char* k, float fallback) {
+    const std::string v = iniGet(file, s, k);
+    return v.empty() ? fallback : float(std::atof(v.c_str()));
+}
+
+int iniInt(const std::string& file, const char* s, const char* k, int fallback) {
+    const std::string v = iniGet(file, s, k);
+    return v.empty() ? fallback : std::atoi(v.c_str());
+}
+
+void writeLook(const std::string& file, const char* sec, const Look& l) {
+    iniPut(file, sec, "used", l.used ? "1" : "0");
+    iniPut(file, sec, "r", fmtFloat(l.r));
+    iniPut(file, sec, "g", fmtFloat(l.g));
+    iniPut(file, sec, "b", fmtFloat(l.b));
+    iniPut(file, sec, "size", fmtFloat(l.size));
+    iniPut(file, sec, "opacity", fmtFloat(l.opacity));
+    iniPut(file, sec, "shape", std::to_string(l.shape));
+    iniPut(file, sec, "corner", std::to_string(l.corner));
+    iniPut(file, sec, "art", std::to_string(l.art));
+}
+
+Look readLook(const std::string& file, const char* sec) {
+    Look l;
+    l.used = iniInt(file, sec, "used", 0) != 0;
+    if (!l.used)
+        return l;
+    l.r = iniFloat(file, sec, "r", l.r);
+    l.g = iniFloat(file, sec, "g", l.g);
+    l.b = iniFloat(file, sec, "b", l.b);
+    l.size = iniFloat(file, sec, "size", l.size);
+    l.opacity = iniFloat(file, sec, "opacity", l.opacity);
+    l.shape = iniInt(file, sec, "shape", l.shape);
+    l.corner = iniInt(file, sec, "corner", l.corner);
+    l.art = iniInt(file, sec, "art", l.art);
+    return l;
+}
+
+void saveExtras() {
+    const std::string file = iniPath();
+
+    iniPut(file, "General", "theme", std::to_string(g_theme));
+    iniPut(file, "General", "esp_range", fmtFloat(g_espRange));
+    iniPut(file, "General", "preset_active", g_presetActive ? "1" : "0");
+
+    writeLook(file, "Look", captureLook());
+
+    for (int i = 0; i < SPOT_COUNT; ++i) {
+        const std::string sec = "Spot" + std::to_string(i + 1);
+        iniPut(file, sec.c_str(), "has", g_hasSpot[i] ? "1" : "0");
+        iniPut(file, sec.c_str(), "x", fmtFloat(g_spots[i].x));
+        iniPut(file, sec.c_str(), "y", fmtFloat(g_spots[i].y));
+        iniPut(file, sec.c_str(), "z", fmtFloat(g_spots[i].z));
+    }
+
+    for (int i = 0; i < CUSTOM_SLOTS; ++i) {
+        const std::string sec = "MyLook" + std::to_string(i + 1);
+        writeLook(file, sec.c_str(), g_custom[i]);
+    }
+}
+
+void loadExtras() {
+    const std::string file = iniPath();
+    if (GetFileAttributesA(file.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return;
+
+    g_theme = std::clamp(iniInt(file, "General", "theme", 0), 0, THEME_COUNT - 1);
+    g_espRange = std::clamp(iniFloat(file, "General", "esp_range", 200.f), 50.f, 400.f);
+    const bool presetActive = iniInt(file, "General", "preset_active", 0) != 0;
+
+    for (int i = 0; i < SPOT_COUNT; ++i) {
+        const std::string sec = "Spot" + std::to_string(i + 1);
+        g_hasSpot[i] = iniInt(file, sec.c_str(), "has", 0) != 0;
+        g_spots[i].x = iniFloat(file, sec.c_str(), "x", 0.f);
+        g_spots[i].y = iniFloat(file, sec.c_str(), "y", 0.f);
+        g_spots[i].z = iniFloat(file, sec.c_str(), "z", 0.f);
+    }
+
+    for (int i = 0; i < CUSTOM_SLOTS; ++i) {
+        const std::string sec = "MyLook" + std::to_string(i + 1);
+        g_custom[i] = readLook(file, sec.c_str());
+    }
+
+    const Look saved = readLook(file, "Look");
+    if (saved.used && presetActive) {
+        const int keepTheme = g_theme;
+        applyLookQuiet(saved);
+        g_theme = keepTheme;
+    }
+}
+
+// ---------- actions ----------
+
+template <int N>
+bool applyPreset() {
+    applyLookQuiet(presetLook(N));
+    saveExtras();
+    pushToast("Look: " + presetName(N));
+    return true;
+}
+
+bool applyRandomLook() {
+    const int n = int(GetTickCount64() % PRESET_COUNT);
+    applyLookQuiet(presetLook(n));
+    saveExtras();
+    pushToast("Random look: " + presetName(n));
+    return true;
+}
+
+template <int N>
+bool saveCustomLook() {
+    g_custom[N] = captureLook();
+    saveExtras();
+    pushToast("Saved My Look " + std::to_string(N + 1));
+    return true;
+}
+
+template <int N>
+bool loadCustomLook() {
+    if (!g_custom[N].used) {
+        pushToast("My Look " + std::to_string(N + 1) + " is empty");
+        return false;
+    }
+    applyLookQuiet(g_custom[N]);
+    saveExtras();
+    pushToast("Loaded My Look " + std::to_string(N + 1));
+    return true;
+}
+
+template <int N, typename R>
+void addPresetEntry(R& r) {
+    static const std::string id =
+        std::string("preset.") + (N < 9 ? "0" : "") + std::to_string(N + 1);
+    static const std::string name = presetName(N);
+    r.add(supermenu::makeAction(
+        id.c_str(), name.c_str(),
+        "Apply this look. Fine-tune it afterward with the sliders in Settings, "
+        "then save it into one of your My Look slots.",
+        supermenu::Category::Settings,
+        [] { return applyPreset<N>(); }
+    ));
+}
+
+template <int N, typename R>
+void addCustomEntries(R& r) {
+    static const std::string saveId = "preset.b_save" + std::to_string(N + 1);
+    static const std::string loadId = "preset.b_load" + std::to_string(N + 1);
+    static const std::string saveName = "Save My Look " + std::to_string(N + 1);
+    static const std::string loadName = "Load My Look " + std::to_string(N + 1);
+    r.add(supermenu::makeAction(
+        saveId.c_str(), saveName.c_str(),
+        "Remember the menu's current colors, size, opacity and shape.",
+        supermenu::Category::Settings,
+        [] { return saveCustomLook<N>(); }
+    ));
+    r.add(supermenu::makeAction(
+        loadId.c_str(), loadName.c_str(),
+        "Switch to the look you saved in this slot.",
+        supermenu::Category::Settings,
+        [] { return loadCustomLook<N>(); }
+    ));
+}
+
+template <typename R, int... I>
+void addAllPresets(R& r, std::integer_sequence<int, I...>) {
+    (addPresetEntry<I>(r), ...);
+}
+
+template <typename R, int... I>
+void addAllCustom(R& r, std::integer_sequence<int, I...>) {
+    (addCustomEntries<I>(r), ...);
+}
+
+template <typename R>
+void registerLookEntries(R& r) {
+#if SUPERMENU_PRESET_SUBMENU
+    {
+        auto entry = supermenu::makeAction(
+            "settings.presets", "Look Presets",
+            "50 ready-made looks, 5 slots of your own, and a random button.",
+            supermenu::Category::Settings,
+            [] { return true; }
+        );
+        entry.submenuPrefix = "preset.";
+        r.add(std::move(entry));
+    }
+#endif
+    r.add(supermenu::makeAction(
+        "preset.a_random", "Random Look",
+        "Pick one of the 50 looks at random.",
+        supermenu::Category::Settings,
+        [] { return applyRandomLook(); }
+    ));
+    addAllCustom(r, std::make_integer_sequence<int, CUSTOM_SLOTS>{});
+    addAllPresets(r, std::make_integer_sequence<int, PRESET_COUNT>{});
+}
+
 void registerFeatureModules() {
     supermenu::registry().clear();
     supermenu::registerPlayerMods();
@@ -781,6 +1206,119 @@ void registerFeatureModules() {
             return true;
         }
     ));
+    r.add(supermenu::makeToggle(
+        "npc.esp_boxes", "NPC ESP Boxes",
+        "Draw soft rounded boxes around NPCs instead of a small marker.",
+        supermenu::Category::NPC,
+        [](bool value) {
+            g_espBoxes = value;
+            pushToast(value ? "ESP Boxes: ON" : "ESP Boxes: OFF");
+            return true;
+        }
+    ));
+    r.add(supermenu::makeAction(
+        "npc.esp_range", "NPC ESP Range",
+        "Cycle how far away the ESP can see: 50, 100, 200 or 400 m.",
+        supermenu::Category::NPC,
+        [] {
+            g_espRange = g_espRange >= 400.f ? 50.f : g_espRange * 2.f;
+            char text[48];
+            snprintf(text, sizeof(text), "ESP Range: %.0f m", g_espRange);
+            pushToast(text);
+            return true;
+        }
+    ));
+    r.add(supermenu::makeToggle(
+        "extras.info_bar", "Info Bar",
+        "Show coordinates, speed, clock and nearby NPC count in the corner.",
+        supermenu::Category::Visuals,
+        [](bool value) {
+            g_infoBar = value;
+            pushToast(value ? "Info Bar: ON" : "Info Bar: OFF");
+            return true;
+        }
+    ));
+    r.add(supermenu::makeAction(
+        "extras.theme", "Menu Theme",
+        "Cycle color themes: Vice Pink, Ocean, Mint, Sunset, Violet, Gold.",
+        supermenu::Category::Settings,
+        [] {
+            g_theme = (g_theme + 1) % THEME_COUNT;
+            pushToast(std::string("Theme: ") + THEME_NAMES[g_theme]);
+            return true;
+        }
+    ));
+    r.add(supermenu::makeToggle(
+        "extras.rainbow", "Rainbow Mode",
+        "The menu trim slowly drifts through all the colors.",
+        supermenu::Category::Settings,
+        [](bool value) {
+            g_rainbow = value;
+            pushToast(value ? "Rainbow: ON" : "Rainbow: OFF");
+            return true;
+        }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.save_spot_1", "Save Spot 1",
+        "Remember where you are as spot 1 (quick key F7).",
+        supermenu::Category::Teleport, [] { return saveSpot<0>(); }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.go_spot_1", "Go To Spot 1",
+        "Teleport to saved spot 1 (quick key F8).",
+        supermenu::Category::Teleport, [] { return goToSpot<0>(); }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.save_spot_2", "Save Spot 2",
+        "Remember where you are as spot 2.",
+        supermenu::Category::Teleport, [] { return saveSpot<1>(); }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.go_spot_2", "Go To Spot 2",
+        "Teleport to saved spot 2.",
+        supermenu::Category::Teleport, [] { return goToSpot<1>(); }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.save_spot_3", "Save Spot 3",
+        "Remember where you are as spot 3.",
+        supermenu::Category::Teleport, [] { return saveSpot<2>(); }
+    ));
+    r.add(supermenu::makeAction(
+        "teleport.go_spot_3", "Go To Spot 3",
+        "Teleport to saved spot 3.",
+        supermenu::Category::Teleport, [] { return goToSpot<2>(); }
+    ));
+    r.add(supermenu::makeToggle(
+        "extras.radar", "Mini Radar",
+        "A small round radar in the corner showing nearby NPCs (north is up).",
+        supermenu::Category::Visuals,
+        [](bool value) {
+            g_radar = value;
+            pushToast(value ? "Radar: ON" : "Radar: OFF");
+            return true;
+        }
+    ));
+    r.add(supermenu::makeToggle(
+        "extras.speedo", "Speedometer",
+        "A rounded speed gauge at the bottom of the screen.",
+        supermenu::Category::Visuals,
+        [](bool value) {
+            g_speedo = value;
+            pushToast(value ? "Speedometer: ON" : "Speedometer: OFF");
+            return true;
+        }
+    ));
+    r.add(supermenu::makeToggle(
+        "extras.clean", "Clean Screen",
+        "Hide the ESP, radar, info bar and speedometer for screenshots.",
+        supermenu::Category::Visuals,
+        [](bool value) {
+            g_clean = value;
+            pushToast(value ? "Clean Screen: ON" : "Clean Screen: OFF");
+            return true;
+        }
+    ));
+    registerLookEntries(r);
     r.add(supermenu::makeAction(
         "npc.bring_nearest", "Bring Nearest NPC",
         "Teleport the nearest nearby ped to the player.",
@@ -1273,6 +1811,17 @@ void menuKeyHandler(
         return;
     }
 
+    if (!isUpNow && !wasDownBefore) {
+        if (key == KEY_SPOT_SAVE) {
+            saveSpot<0>();
+            return;
+        }
+        if (key == KEY_SPOT_GO) {
+            goToSpot<0>();
+            return;
+        }
+    }
+
     if (!g_menuOpen)
         return;
 
@@ -1629,9 +2178,14 @@ void handleMenuInput() {
                            supermenu::FeatureType::Toggle) {
                     executed =
                         supermenu::registry().toggle(*feature);
+                    if (executed)
+                        pushToast(feature->name +
+                            (feature->enabled ? ": ON" : ": OFF"));
                 } else {
                     executed =
                         supermenu::registry().execute(*feature);
+                    if (executed)
+                        pushToast(feature->name);
                 }
             }
         } else if (tab.player) {
@@ -1769,8 +2323,14 @@ void softRect(
     float x, float y,
     float w, float h,
     uint32_t color,
-    float radius
+    float radius,
+    bool fixedRadius = false
 ) {
+    if (!fixedRadius)
+        radius *= (g_cornerStyle == 0 ? 0.f
+                 : g_cornerStyle == 2 ? 1.6f
+                 : 1.f);
+
     const float ry = std::min(radius, h * 0.5f);
     const float rx = std::min(ry * 0.5625f, w * 0.5f);   // 16:9 correction
     if (ry <= 0.f || rx <= 0.f) {
@@ -1778,21 +2338,31 @@ void softRect(
         return;
     }
 
-    constexpr int STEPS = 8;
-    const float bandH = ry / STEPS;
+    // One corner step per ~5 pixels of radius (1 to 4 steps)
+    const int steps = std::clamp(int(ry * 1080.f / 5.f), 1, 4);
+    const float bandH = ry / float(steps);
 
-    for (int i = 0; i < STEPS; ++i) {
-        const float t = 1.f - (i + 0.5f) / STEPS;
-        const float inset =
-            rx * (1.f - std::sqrt(std::max(0.f, 1.f - t * t)));
-        const float bw = w - inset * 2.f;
-
-        drawRect(x + inset, y + i * bandH, bw, bandH, color);
-        drawRect(x + inset, y + h - (i + 1) * bandH, bw, bandH, color);
+    // Solid center and straight sides: no seams, nothing overlaps
+    drawRect(x + rx, y, w - rx * 2.f, h, color);
+    if (h - ry * 2.f > 0.f) {
+        drawRect(x, y + ry, rx, h - ry * 2.f, color);
+        drawRect(x + w - rx, y + ry, rx, h - ry * 2.f, color);
     }
 
-    if (h - ry * 2.f > 0.f)
-        drawRect(x, y + ry, w, h - ry * 2.f, color);
+    // The four rounded corners, built from small steps
+    for (int i = 0; i < steps; ++i) {
+        const float t = 1.f - (float(i) + 0.5f) / float(steps);
+        const float inset =
+            rx * (1.f - std::sqrt(std::max(0.f, 1.f - t * t)));
+        const float sliver = rx - inset;
+        const float top = y + float(i) * bandH;
+        const float bottom = y + h - float(i + 1) * bandH;
+
+        drawRect(x + inset, top, sliver, bandH, color);
+        drawRect(x + w - rx, top, sliver, bandH, color);
+        drawRect(x + inset, bottom, sliver, bandH, color);
+        drawRect(x + w - rx, bottom, sliver, bandH, color);
+    }
 }
 
 uint32_t withPulse(uint32_t color, float factor) {
@@ -1893,6 +2463,237 @@ void drawPresetTopArt(float x, float y, float w, float pulse) {
     }
 }
 
+// ============================================================
+// THEMES, TOASTS, INFO BAR AND NPC ESP
+// ============================================================
+
+float uiPhase() {
+    return float(GetTickCount64() % 100000ULL) / 1000.f * 0.12f;
+}
+
+// Accent color: rainbow > chosen theme > the menu's own colors
+uint32_t themeAccent(float phase) {
+    if (g_rainbow)
+        return mixColor(hueColor(phase), 0xFFFFFFFFu, 0.10f);
+
+    static const uint32_t themes[THEME_COUNT] = {
+        0u,
+        0xFF3D9AFFu,   // Vice Pink
+        0x3D9BFFFFu,   // Ocean
+        0x2EE6A8FFu,   // Mint
+        0xFF8A3DFFu,   // Sunset
+        0xA855F7FFu,   // Violet
+        0xFFC83DFFu    // Gold
+    };
+
+    if (g_theme > 0 && g_theme < THEME_COUNT)
+        return themes[g_theme];
+
+    if (g_presetActive)
+        return menuAccentColor();
+
+    const supermenu::MenuAppearance& appearance =
+        supermenu::menuAppearance();
+    return (appearance.preset == 0)
+        ? 0xFF3D9AFFu
+        : menuAccentColor();
+}
+
+void drawToasts() {
+    if (g_toasts.empty())
+        return;
+
+    const ULONGLONG now = GetTickCount64();
+    const uint32_t accent = themeAccent(uiPhase());
+    constexpr float LIFE = 3.2f;
+    constexpr float H = 0.034f;
+    float y = 0.075f;
+
+    for (size_t i = 0; i < g_toasts.size();) {
+        const float age =
+            float(now - g_toasts[i].born) / 1000.f;
+        if (age > LIFE) {
+            g_toasts.erase(g_toasts.begin() + i);
+            continue;
+        }
+
+        const float slide = 1.f - std::min(1.f, age / 0.25f);
+        const float fade = std::min(1.f, (LIFE - age) / 0.4f);
+        const uint32_t a = uint32_t(235.f * fade);
+        const float tw =
+            0.030f + 0.0042f * float(g_toasts[i].text.size());
+        const float x = 0.985f - tw + slide * 0.05f;
+
+        softRect(x + 0.003f, y + 0.004f, tw, H,
+                 uint32_t(90.f * fade), H * 0.5f);
+        softRect(x, y, tw, H,
+                 (0x0B0818u << 8) | a, H * 0.5f);
+        softRect(x + 0.009f, y + (H - 0.007f) * 0.5f,
+                 0.0039f, 0.007f,
+                 (accent & 0xFFFFFF00u) | a, 0.0035f);
+        drawText(
+            g_toasts[i].text.c_str(),
+            x + 0.020f, y + 0.0095f, 0.011f,
+            (0xFFFFFFu << 8) | std::min<uint32_t>(255u, a + 20u),
+            0
+        );
+
+        y += H + 0.006f;
+        ++i;
+    }
+}
+
+// Smoothed on-foot / vehicle speed in meters per second
+float g_speed = 0.f;
+
+void updateSpeed() {
+    static Vector3 lastPos{};
+    static ULONGLONG lastTime = 0;
+
+    Ped player = PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!player.valid()) {
+        lastTime = 0;
+        return;
+    }
+
+    Vector3 pos = ENTITY::GET_ENTITY_COORDS(player, TRUE);
+    const ULONGLONG now = GetTickCount64();
+    const float dt = float(now - lastTime) / 1000.f;
+    if (lastTime && dt > 0.f && dt < 0.5f) {
+        const float dx = pos.x - lastPos.x;
+        const float dy = pos.y - lastPos.y;
+        const float dz = pos.z - lastPos.z;
+        float instant = std::sqrt(dx * dx + dy * dy + dz * dz) / dt;
+        if (instant > 200.f)
+            instant = 0.f;   // ignore teleport jumps
+        g_speed += (instant - g_speed) * std::min(1.f, dt * 6.f);
+    }
+    lastPos = pos;
+    lastTime = now;
+}
+
+void drawInfoBar() {
+    if (!g_infoBar)
+        return;
+
+    Ped player = PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!player.valid())
+        return;
+
+    Vector3 pos = ENTITY::GET_ENTITY_COORDS(player, TRUE);
+
+    int npcs = 0;
+    for (Entity ped : g_nearbyPeds) {
+        if (ped.valid() && ped != player &&
+            ENTITY::DOES_ENTITY_EXIST(ped))
+            ++npcs;
+    }
+
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+
+    char text[128];
+    snprintf(
+        text, sizeof(text),
+        "X %.0f   Y %.0f   Z %.0f      %.0f km/h      %02d:%02d      NPCs %d",
+        pos.x, pos.y, pos.z, g_speed * 3.6f,
+        int(st.wHour), int(st.wMinute), npcs
+    );
+
+    const uint32_t accent = themeAccent(uiPhase());
+    const float H = 0.032f;
+    const float tw = 0.030f + 0.0042f * float(std::strlen(text));
+    const float x = 0.012f;
+    const float y = 0.012f;
+
+    softRect(x + 0.003f, y + 0.004f, tw, H, 0x00000060, H * 0.5f);
+    softRect(x, y, tw, H, 0x0B0818DC, H * 0.5f);
+    softRect(x + 0.009f, y + (H - 0.007f) * 0.5f,
+             0.0039f, 0.007f, accent, 0.0035f, true);
+    drawText(text, x + 0.020f, y + 0.009f, 0.011f, 0xFFFFFFFF, 0);
+}
+
+// A filled circle that stays round on a 16:9 screen
+void softCircle(float cx, float cy, float radius, uint32_t color) {
+    softRect(
+        cx - radius * 0.5625f, cy - radius,
+        radius * 2.f * 0.5625f, radius * 2.f,
+        color, radius, true
+    );
+}
+
+void drawRadar() {
+    if (!g_radar)
+        return;
+
+    Ped player = PLAYER::GET_PLAYER_PED(PLAYER::GET_PLAYER_INDEX());
+    if (!player.valid())
+        return;
+
+    Vector3 me = ENTITY::GET_ENTITY_COORDS(player, TRUE);
+    const uint32_t accent = themeAccent(uiPhase());
+
+    const float R = 0.085f;
+    const float cx = 0.012f + R * 0.5625f;
+    const float cy = 0.062f + R;
+
+    softCircle(cx, cy, R + 0.0025f, (accent & 0xFFFFFF00u) | 0x90u);
+    softCircle(cx, cy, R, 0x0B0818DCu);
+
+    const float halfW = R * 0.5625f;
+    drawRect(cx - halfW, cy - 0.0004f, halfW * 2.f, 0.0008f, 0xFFFFFF18);
+    drawRect(cx - 0.0003f, cy - R, 0.0006f, R * 2.f, 0xFFFFFF18);
+
+    const float range = std::max(g_espRange, 1.f);
+    for (Entity ped : g_nearbyPeds) {
+        if (!ped.valid() || ped == player ||
+            !ENTITY::DOES_ENTITY_EXIST(ped))
+            continue;
+
+        Vector3 p = ENTITY::GET_ENTITY_COORDS(ped, TRUE);
+        const float dx = p.x - me.x;
+        const float dy = p.y - me.y;
+        if (dx * dx + dy * dy > range * range)
+            continue;
+
+        const float px = cx + (dx / range) * halfW * 0.92f;
+        const float py = cy - (dy / range) * R * 0.92f;
+        softCircle(px, py, 0.0028f, accent);
+    }
+
+    softCircle(cx, cy, 0.0034f, 0xFFFFFFFF);
+
+    char label[32];
+    snprintf(label, sizeof(label), "%.0f m  N up", range);
+    drawText(label, cx, cy + R + 0.006f, 0.0085f, 0xFFFFFFC0, 1);
+}
+
+void drawSpeedo() {
+    if (!g_speedo)
+        return;
+
+    const uint32_t accent = themeAccent(uiPhase());
+    const float kmh = g_speed * 3.6f;
+    const float W = 0.120f;
+    const float H = 0.064f;
+    const float x = 0.5f - W * 0.5f;
+    const float y = 0.895f;
+
+    softRect(x + 0.003f, y + 0.004f, W, H, 0x00000060, 0.016f);
+    softRect(x, y, W, H, 0x0B0818DC, 0.016f);
+
+    char number[16];
+    snprintf(number, sizeof(number), "%.0f", kmh);
+    drawText(number, x + W * 0.40f, y + 0.007f, 0.030f, 0xFFFFFFFF, 1);
+    drawText("km/h", x + W * 0.40f + 0.030f, y + 0.026f, 0.0095f, 0xFFFFFFB0, 0);
+
+    const float frac = std::clamp(kmh / 200.f, 0.f, 1.f);
+    softRect(x + 0.012f, y + H - 0.013f, W - 0.024f, 0.005f, 0xFFFFFF28, 0.0025f, true);
+    if (frac > 0.01f)
+        softRect(x + 0.012f, y + H - 0.013f, (W - 0.024f) * frac, 0.005f,
+                 accent, 0.0025f, true);
+}
+
 void drawNpcEsp() {
     if (!g_npcEsp)
         return;
@@ -1904,6 +2705,7 @@ void drawNpcEsp() {
 
     Vector3 playerPosition =
         ENTITY::GET_ENTITY_COORDS(player, TRUE);
+    const uint32_t accent = themeAccent(uiPhase());
 
     for (Entity ped : g_nearbyPeds) {
         if (!ped.valid() || ped == player ||
@@ -1926,30 +2728,44 @@ void drawNpcEsp() {
         const float distance =
             std::sqrt(dx * dx + dy * dy + dz * dz);
 
-        drawRect(
-            screenX - 0.003f,
-            screenY - 0.012f,
-            0.006f,
-            0.024f,
-            0xFF5C70AA
-        );
-        if (g_npcLabels) {
-            char label[64];
-            snprintf(
-                label, sizeof(label),
-                "NPC  %.0fm",
-                distance
-            );
-            drawText(
-                label,
-                screenX,
-                screenY - 0.018f,
-                0.008f,
-                0xFFFFFFFF,
-                1
-            );
+        if (distance > g_espRange)
+            continue;
+
+        // Near = menu accent color, far = soft cyan
+        const float closeness = 1.f - std::clamp(distance / g_espRange, 0.f, 1.f);
+        const uint32_t base = mixColor(0x36D9F2FFu, accent, closeness);
+        const uint32_t strong = (base & 0xFFFFFF00u) |
+            uint32_t(110.f + 120.f * closeness);
+
+        float boxH = 0.024f;
+        if (g_espBoxes) {
+            boxH = std::clamp(
+                0.34f / (distance * 0.10f + 1.f), 0.035f, 0.17f);
+            const float boxW = boxH * 0.24f;
+            const float left = screenX - boxW * 0.5f;
+            const float top = screenY - boxH * 0.5f;
+            softRect(left, top, boxW, boxH,
+                     (base & 0xFFFFFF00u) | 0x30u,
+                     std::min(boxH * 0.2f, 0.010f));
+            softRect(left, top, boxW, 0.0022f, strong, 0.0011f);
+            softRect(left, top + boxH - 0.0022f, boxW, 0.0022f,
+                     strong, 0.0011f);
+        } else {
+            softRect(screenX - 0.003f, screenY - 0.012f,
+                     0.006f, 0.024f, strong, 0.003f);
         }
 
+        if (g_npcLabels) {
+            char label[64];
+            snprintf(label, sizeof(label), "NPC  %.0fm", distance);
+            const float tw =
+                0.016f + 0.0042f * float(std::strlen(label));
+            const float labelY = screenY - boxH * 0.5f - 0.030f;
+            softRect(screenX - tw * 0.5f, labelY, tw, 0.022f,
+                     0x0B0818C8, 0.011f);
+            drawText(label, screenX, labelY + 0.0045f,
+                     0.009f, 0xFFFFFFFF, 1);
+        }
     }
 }
 
@@ -2073,13 +2889,11 @@ void drawMenu() {
     // COLORS
     // ========================================================
 
-    const uint32_t ACCENT   = (appearance.preset == 0)
-        ? 0xFF3D9AFFu   // hot pink, Vice City style
-        : menuAccentColor();
+    const uint32_t ACCENT   = themeAccent(pulse * 0.06f);
     constexpr uint32_t BG       = 0x0B0818EA;   // deep midnight purple
     constexpr uint32_t BG_ALT   = 0x150F2AEA;   // alternate row shade
     constexpr uint32_t SUB_BG   = 0x1A1236F4;
-    constexpr uint32_t SEL_BG   = 0xFFE6F2F5;   // soft pink highlight
+    const uint32_t SEL_BG = (mixColor(ACCENT, 0xFFFFFFFFu, 0.88f) & 0xFFFFFF00u) | 0xF5u;
     constexpr uint32_t SEL_TEXT = 0x1A0A24FF;
     constexpr uint32_t WHITE    = 0xFFFFFFFF;
     constexpr uint32_t TEXT     = 0xF4F0FFFF;
@@ -2152,11 +2966,14 @@ void drawMenu() {
             );
         }
     }
-    drawAnimatedBlackHole(
-        x + w - 0.028f,
-        y + 0.040f,
-        pulse
-    );
+    {
+        const float lx = x + w - 0.030f;
+        const float ly = y + 0.042f;
+        const float beat = 0.5f + 0.5f * std::sin(pulse * 2.f);
+        softCircle(lx, ly, 0.0105f, 0xFFFFFF30);
+        softCircle(lx, ly, 0.0078f, 0x0B0818E0);
+        softCircle(lx, ly, 0.0024f + 0.0018f * beat, GLOW);
+    }
 
     std::string titleText = tabs[g_tab].name;
     if (g_searchMode) {
@@ -2279,8 +3096,8 @@ void drawMenu() {
 
         drawText(
             currentItemName(tab, index),
-            x + 0.009f,
-            rowY + 0.010f,
+            x + 0.011f,
+            rowY + 0.0135f,
             type.feature,
             rowTextCol,
             0
@@ -2303,7 +3120,7 @@ void drawMenu() {
             tab.registry && g_registryItems[index]->type == supermenu::FeatureType::Slider;
 
         if (!currentItemAvailable(tab, index)) {
-            drawText("N/A", x + w - 0.009f, rowY + 0.010f, type.footer, OFF_COL, 2);
+            drawText("N/A", x + w - 0.012f, rowY + 0.0135f, type.footer, OFF_COL, 2);
         } else if (isToggle) {
             const float trackW = 0.026f;
             const float trackH = 0.0105f;
@@ -2319,14 +3136,14 @@ void drawMenu() {
         } else if (isSlider) {
             char valueText[24];
             snprintf(valueText, sizeof(valueText), "< %.2f >", g_registryItems[index]->value);
-            drawText(valueText, x + w - 0.009f, rowY + 0.010f, 0.011f, rowTextCol, 2);
+            drawText(valueText, x + w - 0.012f, rowY + 0.0135f, 0.011f, rowTextCol, 2);
         } else if (isSubmenu) {
-            drawText(">", x + w - 0.009f, rowY + 0.010f, 0.013f, rowTextCol, 2);
+            drawText(">", x + w - 0.012f, rowY + 0.0125f, 0.013f, rowTextCol, 2);
         } else if (tab.registry && !g_registryItems[index]->group.empty()) {
             drawText(
                 g_registryItems[index]->group.c_str(),
-                x + w - 0.009f,
-                rowY + 0.0085f,
+                x + w - 0.012f,
+                rowY + 0.0125f,
                 0.0085f,
                 rowMutedCol,
                 2
@@ -2353,8 +3170,9 @@ void drawMenu() {
         x + PAD, footerY, w - PAD * 2.f, FOOTER_H,
         ACCENT, FOOTER_H * 0.5f
     );
-    drawText("^ v", x + w * 0.5f, footerY + 0.009f, 0.011f, WHITE, 1);
-    drawText(countText, x + w - 0.008f, footerY + 0.009f, 0.011f, WHITE, 2);
+    const float smallText = std::max(type.footer, type.feature * 0.80f);
+    drawText("^ v", x + w * 0.5f, footerY + 0.008f, smallText, WHITE, 1);
+    drawText(countText, x + w - 0.014f, footerY + 0.008f, smallText, WHITE, 2);
 
     // ========================================================
     // DESCRIPTION BAR
@@ -2372,8 +3190,8 @@ void drawMenu() {
         drawText(
             currentItemDescription(tab, g_selected),
             x + 0.014f,
-            descY + 0.012f,
-            0.011f,
+            descY + 0.010f,
+            std::max(type.footer, type.feature * 0.85f),
             TEXT,
             0
         );
@@ -2493,7 +3311,7 @@ void tickFeatures() {
 
     if (!ped.valid()) return;
 
-    if (g_npcEsp) {
+    if (g_npcEsp || g_infoBar || g_radar) {
         std::fill(
             std::begin(g_nearbyPeds),
             std::end(g_nearbyPeds),
@@ -2593,8 +3411,21 @@ void superMenuScript() {
 
         handleMenuInput();
         tickFeatures();
-        drawNpcEsp();
+        updateSpeed();
+        if (!g_clean) {
+            drawNpcEsp();
+            drawRadar();
+            drawInfoBar();
+            drawSpeedo();
+        }
         drawMenu();
+        drawToasts();
+
+        // Save the menu's look and settings each time it closes
+        static bool wasMenuOpen = false;
+        if (wasMenuOpen && !g_menuOpen)
+            saveExtras();
+        wasMenuOpen = g_menuOpen;
     }
 }
 
@@ -2614,6 +3445,7 @@ BOOL APIENTRY DllMain(
         initializePlayerMods();
         rebuildPlayerItems();
         registerFeatureModules();
+        loadExtras();
 
         scriptRegister(
             module,
@@ -2627,6 +3459,7 @@ BOOL APIENTRY DllMain(
         showNotification(
             "Super Menu V2: Press F4"
         );
+        pushToast("Super Menu V2 ready: press F4");
     }
 
     else if (reason == DLL_PROCESS_DETACH) {

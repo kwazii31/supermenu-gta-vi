@@ -34,9 +34,9 @@ NavigationPreferences& navigationPreferences() {
 }
 
 bool setMenuPreset(int preset) {
-    preset = std::clamp(preset, 0, 9);
+    preset = std::clamp(preset, 0, 19);
     g_menuAppearance.preset = preset;
-    static const float presets[10][3] = {
+    static const float presets[20][3] = {
         {0.66f, 0.12f, 0.20f},
         {0.31f, 0.86f, 0.77f},
         {0.65f, 0.34f, 0.96f},
@@ -46,7 +46,17 @@ bool setMenuPreset(int preset) {
         {0.25f, 0.48f, 1.f},
         {1.f, 0.85f, 0.24f},
         {0.91f, 0.27f, 0.73f},
-        {0.88f, 0.88f, 0.95f}
+        {0.88f, 0.88f, 0.95f},
+        {1.f, 0.20f, 0.20f},
+        {0.20f, 0.55f, 1.f},
+        {0.15f, 0.95f, 0.55f},
+        {1.f, 0.40f, 0.75f},
+        {0.95f, 0.75f, 0.20f},
+        {0.55f, 0.20f, 1.f},
+        {0.20f, 0.95f, 0.95f},
+        {0.75f, 0.75f, 0.75f},
+        {0.10f, 0.10f, 0.10f},
+        {0.92f, 0.92f, 0.98f}
     };
     g_menuAppearance.accentRed = presets[preset][0];
     g_menuAppearance.accentGreen = presets[preset][1];
@@ -105,6 +115,24 @@ bool setMenuFontWeight(int weight) {
     return true;
 }
 
+bool setMenuRowHeight(float value) {
+    g_menuAppearance.rowHeight =
+        std::clamp(value, 0.75f, 1.50f);
+    return true;
+}
+
+bool setMenuTextSpacing(float value) {
+    g_menuAppearance.textSpacing =
+        std::clamp(value, 0.75f, 1.50f);
+    return true;
+}
+
+bool setMenuShadow(float value) {
+    g_menuAppearance.shadowStrength =
+        std::clamp(value, 0.f, 1.f);
+    return true;
+}
+
 std::string settingsPath() {
     char path[MAX_PATH]{};
     if (FAILED(SHGetFolderPathA(
@@ -135,7 +163,10 @@ bool saveRegistrySettings() {
            << g_menuAppearance.opacity << '|'
            << g_menuAppearance.fontIndex << '|'
            << g_menuAppearance.fontScale << '|'
-           << g_menuAppearance.fontWeight << '\n';
+           << g_menuAppearance.fontWeight << '|'
+           << g_menuAppearance.rowHeight << '|'
+           << g_menuAppearance.textSpacing << '|'
+           << g_menuAppearance.shadowStrength << '\n';
     output << "#navigation|" << g_navigationPreferences.repeatInitialMs << '|'
            << g_navigationPreferences.repeatIntervalMs << '|'
            << (g_navigationPreferences.wrapAround ? 1 : 0) << '|'
@@ -164,6 +195,7 @@ bool loadRegistrySettings() {
             float positionX = 0.295f, positionY = 0.055f;
             float opacity = 1.f;
             float fontScale = 1.f;
+            float rowHeight = 1.f, textSpacing = 1.f, shadowStrength = 0.35f;
             int preset = 0, shape = 0;
             int fontIndex = 0, fontWeight = 1;
             char separator = '|';
@@ -171,9 +203,11 @@ bool loadRegistrySettings() {
                    >> separator >> red >> separator >> green >> separator >> blue
                    >> separator >> positionX >> separator >> positionY
                    >> separator >> opacity >> separator >> fontIndex
-                   >> separator >> fontScale >> separator >> fontWeight;
+                   >> separator >> fontScale >> separator >> fontWeight
+                   >> separator >> rowHeight >> separator >> textSpacing
+                   >> separator >> shadowStrength;
             g_menuAppearance.size = std::clamp(size, 0.75f, 1.35f);
-            g_menuAppearance.preset = std::clamp(preset, -1, 9);
+            g_menuAppearance.preset = std::clamp(preset, -1, 19);
             g_menuAppearance.shape = std::clamp(shape, 0, 2);
             g_menuAppearance.accentRed = std::clamp(red, 0.f, 1.f);
             g_menuAppearance.accentGreen = std::clamp(green, 0.f, 1.f);
@@ -190,6 +224,12 @@ bool loadRegistrySettings() {
                 std::clamp(fontScale, 0.75f, 1.50f);
             g_menuAppearance.fontWeight =
                 std::clamp(fontWeight, 0, 3);
+            g_menuAppearance.rowHeight =
+                std::clamp(rowHeight, 0.75f, 1.50f);
+            g_menuAppearance.textSpacing =
+                std::clamp(textSpacing, 0.75f, 1.50f);
+            g_menuAppearance.shadowStrength =
+                std::clamp(shadowStrength, 0.f, 1.f);
             setMenuFont(g_menuAppearance.fontIndex);
             setMenuFontScale(g_menuAppearance.fontScale);
             setMenuFontWeight(g_menuAppearance.fontWeight);
