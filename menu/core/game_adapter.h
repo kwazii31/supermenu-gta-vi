@@ -28,6 +28,7 @@ public:
     virtual bool spawnPedByKey(uint64_t modelKey) = 0;
     virtual bool transformPlayerByKey(uint64_t modelKey) = 0;
     virtual bool restoreOriginalPlayer() = 0;
+    virtual bool restoreOriginalModel(uint64_t modelKey) = 0;
     virtual bool animalJump() = 0;
     virtual bool animalBark() = 0;
     virtual bool animalWarn() = 0;

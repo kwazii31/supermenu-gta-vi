@@ -262,6 +262,38 @@ void registerPlayerMods() {
             return restored;
         }
     ));
+    r.add(makeAction(
+        "player.restore_lucia",
+        "Restore Lucia",
+        "Restore the Lucia protagonist model at the saved character position.",
+        Category::Spawners,
+        [] {
+            const bool restored =
+                game().restoreOriginalModel(
+                    0x6B13B6B43F959856ull
+                );
+            showNotification(
+                restored ? "Lucia restored" : "Lucia restore failed"
+            );
+            return restored;
+        }
+    ));
+    r.add(makeAction(
+        "player.restore_jason",
+        "Restore Jason",
+        "Restore the Jason protagonist model at the saved character position.",
+        Category::Spawners,
+        [] {
+            const bool restored =
+                game().restoreOriginalModel(
+                    0xFBF1DAE41545B75Dull
+                );
+            showNotification(
+                restored ? "Jason restored" : "Jason restore failed"
+            );
+            return restored;
+        }
+    ));
 
     r.add(makeToggle("player.god", "God Mode", "Prevent player damage.",
         Category::Player, [](bool value) {

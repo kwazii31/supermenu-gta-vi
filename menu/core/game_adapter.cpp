@@ -551,6 +551,17 @@ public:
         if (!controlledPlayer_.valid()) {
             originalPlayer_ = current;
             originalModelKey_ = currentModel;
+            originalPosition_ =
+                ENTITY::GET_ENTITY_COORDS(current, TRUE);
+            originalHeading_ =
+                ENTITY::GET_ENTITY_HEADING(current);
+            originalHealth_ =
+                ENTITY::GET_ENTITY_HEALTH(current);
+            originalWantedLevel_ =
+                PLAYER::GET_PLAYER_WANTED_LEVEL(
+                    current
+                );
+            snapshotReady_ = true;
         }
 
         if (!vh::invoke<BOOL>(
@@ -636,6 +647,108 @@ public:
                 replacement, currentVehicleBefore, -1
             );
         controlledPlayer_ = replacement;
+        return true;
+    }
+
+    bool restoreOriginalModel(uint64_t modelKey) override {
+        Ped replacement = controlledPlayer_.valid()
+            ? controlledPlayer_
+            : player();
+        Vector3 position =
+            snapshotReady_
+                ? originalPosition_
+                : replacement.valid()
+                    ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
+                    : Vector3{0.f, 0.f, 0.f, 0.f};
+        const float heading =
+            snapshotReady_
+                ? originalHeading_
+                : replacement.valid()
+                    ? ENTITY::GET_ENTITY_HEADING(replacement)
+                    : 0.f;
+        Vehicle restoreVehicle =
+            replacement.valid() ? this->currentVehicle() : Vehicle{};
+
+        if (!vh::invoke<BOOL>(
+                0xF848F103C6D37271ull, modelKey))
+            return false;
+        vh::invoke<void>(
+            0x9DB903CF05D701C5ull, modelKey, TRUE
+        );
+        bool loaded = false;
+        for (int i = 0; i < 100; ++i) {
+            if (vh::invoke<BOOL>(
+                    0x622A2E49ED7C4747ull, modelKey)) {
+                loaded = true;
+                break;
+            }
+            WAIT(50);
+        }
+        if (!loaded)
+            return false;
+
+        Ped restored{};
+        if (!spawnPed(
+                modelKey, position, heading, &restored) ||
+            !restored.valid())
+            return false;
+
+        BOOL changed = FALSE;
+        for (int attempt = 0; attempt < 3 && !changed; ++attempt) {
+            changed = _UNNAMED::_0x0AB768C90340657C(
+                PLAYER::GET_PLAYER_INDEX(),
+                restored,
+                TRUE,
+                attempt != 1,
+                attempt != 2
+            );
+            if (!changed)
+                WAIT(50);
+        }
+        if (!changed) {
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&restored)
+            );
+            vh::invoke<void>(
+                0xD742B065B5269106ull, modelKey
+            );
+            return false;
+        }
+
+        ENTITY::SET_ENTITY_VISIBLE(restored, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(restored, TRUE, TRUE, TRUE);
+        ENTITY::SET_ENTITY_MAX_HEALTH(restored, 1000);
+        ENTITY::SET_ENTITY_HEALTH(
+            restored,
+            snapshotReady_
+                ? std::clamp(originalHealth_, 100, 1000)
+                : 1000,
+            Entity{},
+            FALSE,
+            FALSE
+        );
+        if (restoreVehicle.valid())
+            PED::SET_PED_INTO_VEHICLE(
+                restored, restoreVehicle, -1
+            );
+        if (snapshotReady_)
+            PLAYER::SET_MAX_WANTED_LEVEL(5);
+
+        if (replacement.valid() &&
+            replacement != restored &&
+            ENTITY::DOES_ENTITY_EXIST(replacement)) {
+            ENTITY::SET_ENTITY_VISIBLE(replacement, FALSE);
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&replacement)
+            );
+        }
+        controlledPlayer_ = Ped{};
+        originalPlayer_ = restored;
+        originalModelKey_ = modelKey;
+        snapshotReady_ = false;
+        vh::invoke<void>(
+            0xD742B065B5269106ull, modelKey
+        );
         return true;
     }
 
@@ -727,11 +840,15 @@ public:
         }
 
         Vector3 position =
-            replacement.valid()
+            snapshotReady_
+                ? originalPosition_
+                : replacement.valid()
                 ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
                 : ENTITY::GET_ENTITY_COORDS(originalPlayer_, TRUE);
         const float heading =
-            replacement.valid()
+            snapshotReady_
+                ? originalHeading_
+                : replacement.valid()
                 ? ENTITY::GET_ENTITY_HEADING(replacement)
                 : ENTITY::GET_ENTITY_HEADING(originalPlayer_);
         Vehicle restoreVehicle =
@@ -806,12 +923,29 @@ public:
         );
         ENTITY::SET_ENTITY_MAX_HEALTH(originalPlayer_, 1000);
         ENTITY::SET_ENTITY_HEALTH(
-            originalPlayer_, 1000, Entity{}, FALSE, FALSE
+            originalPlayer_,
+            snapshotReady_
+                ? std::clamp(originalHealth_, 100, 1000)
+                : 1000,
+            Entity{}, FALSE, FALSE
         );
         if (restoreVehicle.valid())
             PED::SET_PED_INTO_VEHICLE(
                 originalPlayer_, restoreVehicle, -1
             );
+        if (snapshotReady_) {
+            if (originalWantedLevel_ > 0) {
+                PLAYER::SET_MAX_WANTED_LEVEL(5);
+                PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL(
+                    originalPlayer_,
+                    std::clamp(originalWantedLevel_, 1, 5)
+                );
+            } else {
+                PLAYER::CLEAR_PLAYER_WANTED_LEVEL(
+                    originalPlayer_
+                );
+            }
+        }
 
         if (replacement.valid() &&
             replacement != originalPlayer_ &&
@@ -823,6 +957,7 @@ public:
         }
         controlledPlayer_ = Ped{};
         originalPlayer_ = Ped{};
+        snapshotReady_ = false;
         return true;
     }
 
@@ -1401,6 +1536,11 @@ private:
     Ped originalPlayer_{};
     Ped controlledPlayer_{};
     uint64_t originalModelKey_{};
+    Vector3 originalPosition_{};
+    float originalHeading_ = 0.f;
+    int originalHealth_ = 1000;
+    int originalWantedLevel_ = 0;
+    bool snapshotReady_ = false;
 };
 
 SdkGameAdapter instance;
