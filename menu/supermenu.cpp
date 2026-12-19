@@ -2889,30 +2889,39 @@ void drawWelcomePopup() {
     softRect(x, y, w, 0.070f,
              (accent & 0xFFFFFF00u) | 0xF8u, 0.018f);
 
-    drawText("WELCOME TO SUPER MENU",
+    drawText("WELCOME TO SUPER MENU :D",
              x + 0.028f, y + 0.026f, 0.018f,
              0xFFFFFFFFu, 1);
-    drawText("Super Menu v1.5",
+    drawText("Super Menu v1.5.2",
              x + 0.028f, y + 0.112f, 0.023f,
              0xFFFFFFFFu, 1);
+    drawText("THANK U SOOO MUCH FOR DOWNLOADING! I will keep updating, fixing bugs and adding new fetures very often! with this mod already at 60 downloads, this means the world to me! 60 isnt alot for meny people but as a small lil dev this has made my week :). If you would like to support me leave a comment question or bugs in the comments on gta6-mods.fr. Once again thanks for downloading!",
+             x + 0.028f, y + 0.152f, 0.023f,
+             0xFFFFFFFFu, 1);
     drawText("F4 / View + Y: Open menu",
-             x + 0.028f, y + 0.162f, 0.012f,
+             x + 0.028f, y + 0.192f, 0.012f,
              0xE8E8EEFFu, 0);
     drawText("D-Pad / Arrow Keys: Navigate",
-             x + 0.028f, y + 0.199f, 0.012f,
+             x + 0.028f, y + 0.229f, 0.012f,
              0xE8E8EEFFu, 0);
     drawText("A / Enter: Select",
-             x + 0.028f, y + 0.236f, 0.012f,
+             x + 0.028f, y + 0.266f, 0.012f,
              0xE8E8EEFFu, 0);
     drawText("B / Backspace: Back or close",
-             x + 0.028f, y + 0.273f, 0.012f,
+             x + 0.028f, y + 0.303f, 0.012f,
              0xE8E8EEFFu, 0);
 
-    softRect(x + 0.028f, y + 0.312f, w - 0.056f, 0.044f,
+    drawText("By dissmising this popup, you acknowledge that I am not responsible for any damages/data-loss caused by using this mod. this is a experimental mod and should be used at your own risk. its safe in my experience tho!",
+             x + 0.028f, y + 0.340f, 0.012f,
+             0xE8E8EEFFu, 0);
+
+    softRect(x + 0.028f, y + 0.342f, w - 0.056f, 0.044f,
              (accent & 0xFFFFFF00u) | 0xF8u, 0.012f);
+    
     drawText("ENTER / A  -  CONTINUE",
-             x + 0.103f, y + 0.322f, 0.012f,
+             x + 0.103f, y + 0.352f, 0.012f,
              0xFFFFFFFFu, 1);
+
 }
 
 void drawMenu() {
@@ -2950,7 +2959,7 @@ void drawMenu() {
         ));
 
     // ========================================================
-    // LAYOUT (Menyoo-style)
+    // LAYOUT
     // ========================================================
 
     const supermenu::MenuAppearance& appearance =
@@ -3036,7 +3045,6 @@ void drawMenu() {
     softRect(trimX, y + PAD + 0.002f, trimW, 0.002f, 0xFFFFFF40, 0.001f);   // top highlight
     softRect(trimX, y + HEADER_H - 0.006f, trimW, 0.0025f, GLOW, 0.0012f);  // cyan underline
 
-    // Animated shimmer sweeping along the underline
     if (!navPrefs.reducedMotion) {
         const float segW = trimW * 0.14f;
         const float sweep = std::fmod(pulse * 0.16f, 1.25f) - 0.10f;
@@ -3045,7 +3053,6 @@ void drawMenu() {
             softRect(px, y + HEADER_H - 0.006f, segW, 0.0025f, 0xFFFFFFC0, 0.0012f);
     }
 
-    // Tab strip: one pill per tab, current tab lit up
     {
         const float gap = 0.003f;
         const float segW = (trimW - gap * (TAB_COUNT - 1)) / float(TAB_COUNT);
@@ -3256,7 +3263,7 @@ void drawMenu() {
     }
 
     // ========================================================
-    // FOOTER BAR (Menyoo accent strip)
+    // FOOTER BAR 
     // ========================================================
 
     softRect(
@@ -3264,6 +3271,9 @@ void drawMenu() {
         ACCENT, FOOTER_H * 0.5f
     );
     const float smallText = std::max(type.footer, type.feature * 0.80f);
+    drawText("made by kwazii31",
+             x + PAD + 0.008f, footerY + 0.008f,
+             smallText, WHITE, 0);
     drawText("^ v", x + w * 0.5f, footerY + 0.008f, smallText, WHITE, 1);
     drawText(countText, x + w - 0.014f, footerY + 0.008f, smallText, WHITE, 2);
 
