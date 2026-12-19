@@ -3,6 +3,8 @@
 A Windows x64 in-game trainer/menu plugin for the GTA VI LarpCity environment,
 built around the ViceHook SDK.
 
+This mod menu is currently pending in aproval from [gta6-mods.fr](https://gta6-mods.fr/en/)
+
 ## Features
 
 - Player, vehicle, weapon, world, visual, teleport, protection, NPC, and settings tabs
