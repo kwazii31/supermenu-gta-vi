@@ -11,6 +11,7 @@ namespace supermenu {
 enum class Category {
     Player,
     Spawners,
+    Spawning,
     Vehicles,
     Weapons,
     World,

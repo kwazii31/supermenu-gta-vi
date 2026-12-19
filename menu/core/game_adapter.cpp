@@ -487,6 +487,60 @@ public:
         return true;
     }
 
+    bool spawnPedByKey(uint64_t modelKey) override {
+        Ped playerPed = player();
+        if (!playerPed.valid())
+            return false;
+
+        if (!vh::invoke<BOOL>(
+                0xF848F103C6D37271ull, modelKey))
+            return false;
+
+        vh::invoke<void>(
+            0x9DB903CF05D701C5ull, modelKey, TRUE
+        );
+        bool loaded = false;
+        for (int i = 0; i < 100; ++i) {
+            if (vh::invoke<BOOL>(
+                    0x622A2E49ED7C4747ull, modelKey)) {
+                loaded = true;
+                break;
+            }
+            WAIT(50);
+        }
+        if (!loaded)
+            return false;
+
+        Vector3 position =
+            ENTITY::GET_ENTITY_COORDS(playerPed, TRUE);
+        Vector3 forward =
+            ENTITY::GET_ENTITY_FORWARD_VECTOR(playerPed);
+        position.x += forward.x * 3.f;
+        position.y += forward.y * 3.f;
+        position.z += 0.5f;
+
+        Ped spawned{};
+        const BOOL created = spawnPed(
+            modelKey,
+            position,
+            ENTITY::GET_ENTITY_HEADING(playerPed),
+            &spawned
+        );
+        vh::invoke<void>(
+            0xD742B065B5269106ull, modelKey
+        );
+        if (!created || !spawned.valid())
+            return false;
+
+        ENTITY::SET_ENTITY_VISIBLE(spawned, TRUE);
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(
+            spawned, TRUE, TRUE
+        );
+        PED::SET_PED_KEEP_TASK(spawned, TRUE);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(spawned, TRUE);
+        return true;
+    }
+
     bool transformPlayerByKey(uint64_t modelKey) override {
         Ped current = player();
         if (!current.valid())

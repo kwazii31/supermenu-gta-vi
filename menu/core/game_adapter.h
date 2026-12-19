@@ -25,6 +25,7 @@ public:
     virtual bool setGravity(bool enabled) = 0;
     virtual bool duplicateVehicle() = 0;
     virtual bool spawnVehicleByKey(uint64_t modelKey) = 0;
+    virtual bool spawnPedByKey(uint64_t modelKey) = 0;
     virtual bool transformPlayerByKey(uint64_t modelKey) = 0;
     virtual bool restoreOriginalPlayer() = 0;
     virtual bool animalJump() = 0;

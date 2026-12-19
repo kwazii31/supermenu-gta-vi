@@ -285,7 +285,8 @@ void registerWeaponMods() {
         const char* group = weaponGroup(entry.name);
         const std::string categorySlug =
             weaponCategorySlug(group);
-        r.add(makeGroupedAction(
+        supermenu::Feature weapon =
+            makeGroupedAction(
             std::string("weapon.spawner.") + categorySlug + "." +
                 std::to_string(entry.hash),
             entry.name,
@@ -296,7 +297,13 @@ void registerWeaponMods() {
             [hash = entry.hash] {
                 return game().giveWeapon(hash);
             }
-        ));
+        );
+        weapon.available =
+            WEAPON::IS_WEAPON_VALID(entry.hash);
+        if (!weapon.available)
+            weapon.unavailableReason =
+                "Weapon not valid in this GTA build";
+        r.add(std::move(weapon));
     }
 
 }

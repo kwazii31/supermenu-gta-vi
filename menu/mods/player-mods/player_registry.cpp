@@ -161,6 +161,47 @@ void registerPlayerMods() {
         Category::Spawners,
         "player.animals.mammals."
     ));
+    r.add(makeSubmenu(
+        "spawn.peds",
+        "Spawn Characters",
+        "Spawn nearby character and ped models without changing your original character.",
+        Category::Spawning,
+        "spawn.peds."
+    ));
+    r.add(makeSubmenu(
+        "spawn.animals",
+        "Spawn Animals",
+        "Spawn nearby animals without transforming your character.",
+        Category::Spawning,
+        "spawn.animals."
+    ));
+    r.add(makeAction(
+        "spawn.random_ped",
+        "Spawn Random Character",
+        "Spawn a random character near you.",
+        Category::Spawning,
+        [] {
+            if (sizeof(pedCatalog) == 0)
+                return false;
+            const size_t index =
+                std::rand() % (sizeof(pedCatalog) /
+                               sizeof(pedCatalog[0]));
+            return game().spawnPedByKey(pedCatalog[index].key);
+        }
+    ));
+    r.add(makeAction(
+        "spawn.random_animal",
+        "Spawn Random Animal",
+        "Spawn a random animal near you.",
+        Category::Spawning,
+        [] {
+            if (sizeof(animalCatalog) == 0)
+                return false;
+            const size_t index =
+                std::rand() % animalCatalogCount;
+            return game().spawnPedByKey(animalCatalog[index].key);
+        }
+    ));
     r.add(makeAction(
         "player.random_animal",
         "Random Animal",
@@ -305,6 +346,17 @@ void registerPlayerMods() {
                 return game().transformPlayerByKey(key);
             }
         ));
+        r.add(makeGroupedAction(
+            std::string("spawn.peds.model.") +
+                std::to_string(entry.key),
+            entry.name,
+            "Spawn this character nearby without transforming.",
+            "Character Spawns",
+            Category::Spawning,
+            [key = entry.key] {
+                return game().spawnPedByKey(key);
+            }
+        ));
     }
 
     for (const AnimalCatalogEntry& entry : animalCatalog) {
@@ -319,6 +371,17 @@ void registerPlayerMods() {
             Category::Spawners,
             [key = entry.key] {
                 return game().transformPlayerByKey(key);
+            }
+        ));
+        r.add(makeGroupedAction(
+            std::string("spawn.animals.model.") +
+                std::to_string(entry.key),
+            entry.name,
+            "Spawn this animal nearby without transforming.",
+            "Animal Spawns",
+            Category::Spawning,
+            [key = entry.key] {
+                return game().spawnPedByKey(key);
             }
         ));
     }
