@@ -3,10 +3,11 @@
 A Windows x64 in-game trainer/menu plugin for the GTA VI LarpCity environment,
 built around the ViceHook SDK.
 
+This mod menu is currently pending in aproval from [gta6-mods.fr](https://gta6-mods.fr/en/)
+
 ## Features
 
 - Player, vehicle, weapon, world, visual, teleport, protection, NPC, and settings tabs
-- NPC ESP and nearby-NPC controls
 - Vehicle, wanted-level, clothing, and menu customization controls
 - Keyboard and Xbox controller navigation
 - Backspace/B submenu and menu back navigation
@@ -19,7 +20,7 @@ built around the ViceHook SDK.
 - Universal registry search with exact-match ranking
 - Configurable navigation repeat, wraparound, animation speed, and reduced motion
 - Persistent favorites and feature values
-- Menyoo-style compact right-side menu layout
+- (not everything works!)
 
 ## Controls
 
@@ -78,10 +79,11 @@ install.bat -WhatIf
 ## Safety
 
 This software is experimental and uses undocumented game interfaces. Use it only in
-authorized single-player/offline environments. Back up saves and do not use it in
-multiplayer or online play. Some features may be unstable or stop working after game
+authorized single-player/offline environments. Back up saves before playing bro.
+Some features may be unstable or stop working after game
 updates.
 
 ## License
 
+Im not responsible for any loss of files and stuff idk
 MIT License. See [LICENSE](LICENSE).
