@@ -71,6 +71,8 @@ constexpr uint32_t COL_OFF      = 0xAEB4C4FF;
 // ============================================================
 
 bool g_menuOpen = false;
+bool g_welcomePopup = false;
+bool g_welcomePopupSeen = false;
 
 bool g_godMode = false;
 bool g_neverWanted = false;
@@ -1024,6 +1026,8 @@ void saveExtras() {
     iniPut(file, "General", "theme", std::to_string(g_theme));
     iniPut(file, "General", "esp_range", fmtFloat(g_espRange));
     iniPut(file, "General", "preset_active", g_presetActive ? "1" : "0");
+    iniPut(file, "General", "welcome_popup_seen",
+           g_welcomePopupSeen ? "1" : "0");
 
     writeLook(file, "Look", captureLook());
 
@@ -1049,6 +1053,8 @@ void loadExtras() {
     g_theme = std::clamp(iniInt(file, "General", "theme", 0), 0, THEME_COUNT - 1);
     g_espRange = std::clamp(iniFloat(file, "General", "esp_range", 200.f), 50.f, 400.f);
     const bool presetActive = iniInt(file, "General", "preset_active", 0) != 0;
+    g_welcomePopupSeen =
+        iniInt(file, "General", "welcome_popup_seen", 0) != 0;
 
     for (int i = 0; i < SPOT_COUNT; ++i) {
         const std::string sec = "Spot" + std::to_string(i + 1);
@@ -1803,6 +1809,8 @@ void menuKeyHandler(
         if (isUpNow || wasDownBefore)
             return;
         g_menuOpen = !g_menuOpen;
+        if (g_menuOpen && !g_welcomePopupSeen)
+            g_welcomePopup = true;
         g_menuDirty = true;
         g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
         return;
@@ -1814,6 +1822,8 @@ void menuKeyHandler(
     }
     if (key == VK_GAMEPAD_Y && g_viewHeld) {
         g_menuOpen = !g_menuOpen;
+        if (g_menuOpen && !g_welcomePopupSeen)
+            g_welcomePopup = true;
         g_menuDirty = true;
         g_menuOpenAnim = g_menuOpen ? 0.f : g_menuOpenAnim;
         return;
@@ -1832,6 +1842,25 @@ void menuKeyHandler(
 
     if (!g_menuOpen)
         return;
+
+    if (g_welcomePopup) {
+        if (isUpNow || wasDownBefore)
+            return;
+        if (key == VK_GAMEPAD_A ||
+            key == KEY_SELECT ||
+            key == VK_NUMPAD5 ||
+            key == VK_RETURN ||
+            key == VK_GAMEPAD_B ||
+            key == VK_BACK ||
+            key == VK_ESCAPE ||
+            key == VK_NUMPAD0) {
+            g_welcomePopupSeen = true;
+            g_welcomePopup = false;
+            saveExtras();
+            pushToast("Super Menu ready");
+        }
+        return;
+    }
 
     if (g_searchMode) {
         if (isUpNow || wasDownBefore)
@@ -2841,6 +2870,51 @@ void drawAnimatedBlackHole(float x, float y,
         0x6C1830D0);
 }
 
+void drawWelcomePopup() {
+    if (!g_welcomePopup)
+        return;
+
+    constexpr float x = 0.305f;
+    constexpr float y = 0.310f;
+    constexpr float w = 0.390f;
+    constexpr float h = 0.380f;
+    const uint32_t accent = themeAccent(uiPhase());
+
+    softRect(0.0f, 0.0f, 1.0f, 1.0f,
+             0x00000099u, 0.0f);
+    softRect(x + 0.006f, y + 0.008f, w, h,
+             0x000000CCu, 0.018f);
+    softRect(x, y, w, h,
+             (0x17132Au << 8) | 0xF8u, 0.018f);
+    softRect(x, y, w, 0.070f,
+             (accent & 0xFFFFFF00u) | 0xF8u, 0.018f);
+
+    drawText("WELCOME TO SUPER MENU",
+             x + 0.028f, y + 0.026f, 0.018f,
+             0xFFFFFFFFu, 1);
+    drawText("Super Menu v1.5",
+             x + 0.028f, y + 0.112f, 0.023f,
+             0xFFFFFFFFu, 1);
+    drawText("F4 / View + Y: Open menu",
+             x + 0.028f, y + 0.162f, 0.012f,
+             0xE8E8EEFFu, 0);
+    drawText("D-Pad / Arrow Keys: Navigate",
+             x + 0.028f, y + 0.199f, 0.012f,
+             0xE8E8EEFFu, 0);
+    drawText("A / Enter: Select",
+             x + 0.028f, y + 0.236f, 0.012f,
+             0xE8E8EEFFu, 0);
+    drawText("B / Backspace: Back or close",
+             x + 0.028f, y + 0.273f, 0.012f,
+             0xE8E8EEFFu, 0);
+
+    softRect(x + 0.028f, y + 0.312f, w - 0.056f, 0.044f,
+             (accent & 0xFFFFFF00u) | 0xF8u, 0.012f);
+    drawText("ENTER / A  -  CONTINUE",
+             x + 0.103f, y + 0.322f, 0.012f,
+             0xFFFFFFFFu, 1);
+}
+
 void drawMenu() {
     if (!g_menuOpen) return;
 
@@ -3218,6 +3292,8 @@ void drawMenu() {
             drawText("*", x + w - 0.008f, descY + 0.006f, 0.011f, ACCENT, 2);
         }
     }
+
+    drawWelcomePopup();
 }
 
 // ============================================================
