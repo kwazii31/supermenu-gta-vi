@@ -46,6 +46,35 @@ cmake --build C:\Users\ehjar\Downloads\vicemenu\build --config Release
 This repository contains the SuperMenu plugin source, not the ViceHook loader, game
 files, game assets, or private game installation data.
 
+## Easy Install
+
+Run [install.bat](install.bat) from the repository folder. The installer:
+
+- Finds existing `ViceHook.dll` and `SuperMenu.asi` files
+- Builds them if CMake, Visual Studio C++ tools, and the ViceHook source are available
+- Detects CNF-Larp, LARP City, Vodka, and other known mod folders
+- Lets you choose between multiple detected mod folders
+- Backs up existing `ViceHook.dll` and `SuperMenu.asi` files
+- Warns if the game is still running
+
+For a no-prompt installation:
+
+```bat
+install.bat -Auto
+```
+
+For an exact target:
+
+```bat
+install.bat -ModsDir "C:\full\path\to\mods"
+```
+
+For a safe preview:
+
+```bat
+install.bat -WhatIf
+```
+
 ## Safety
 
 This software is experimental and uses undocumented game interfaces. Use it only in
