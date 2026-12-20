@@ -555,6 +555,11 @@ public:
         if (!controlledPlayer_.valid()) {
             originalPlayer_ = current;
             originalModelKey_ = currentModel;
+                originalVehicle_ = currentVehicle();
+                originalSeat_ =
+                    originalVehicle_.valid()
+                        ? PED::GET_SEAT_PED_IS_USING(current)
+                        : -1;
             captureAppearanceSnapshot();
             originalCharacterHash_ =
                 PERSCHAR::VI_GET_PERSCHAR_CHARACTER_HASH(current);
@@ -697,7 +702,11 @@ public:
                     ? ENTITY::GET_ENTITY_HEADING(replacement)
                     : 0.f;
         Vehicle restoreVehicle =
-            replacement.valid() ? this->currentVehicle() : Vehicle{};
+            originalVehicle_.valid()
+                ? originalVehicle_
+                : replacement.valid()
+                    ? this->currentVehicle()
+                    : Vehicle{};
 
         if (!vh::invoke<BOOL>(
                 0xF848F103C6D37271ull, modelKey))
@@ -760,7 +769,9 @@ public:
         restoreCapturedAppearance(restored);
         if (restoreVehicle.valid())
             PED::SET_PED_INTO_VEHICLE(
-                restored, restoreVehicle, -1
+                restored,
+                restoreVehicle,
+                originalSeat_ >= 0 ? originalSeat_ : -1
             );
         if (snapshotReady_)
             PLAYER::SET_MAX_WANTED_LEVEL(5);
@@ -786,6 +797,8 @@ public:
         controlledPlayer_ = Ped{};
         originalPlayer_ = restored;
         originalModelKey_ = modelKey;
+        originalVehicle_ = Vehicle{};
+        originalSeat_ = -1;
         snapshotReady_ = false;
         vh::invoke<void>(
             0xD742B065B5269106ull, modelKey
@@ -822,87 +835,6 @@ public:
                 originalModelKey_ != 0) {
                 return restoreOriginalModel(originalModelKey_);
             }
-            if (snapshotReady_ && originalModelKey_ != 0 &&
-                originalModelKey_ != 0x6B13B6B43F959856ull &&
-                originalModelKey_ != 0xFBF1DAE41545B75Dull) {
-                return restoreOriginalModel(originalModelKey_);
-            }
-            Vector3 position =
-                replacement.valid()
-                    ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
-                    : Vector3{0.f, 0.f, 0.f, 0.f};
-            const float heading =
-                replacement.valid()
-                    ? ENTITY::GET_ENTITY_HEADING(replacement)
-                    : 0.f;
-            Vehicle restoreVehicle =
-                replacement.valid() ? this->currentVehicle() : Vehicle{};
-
-            static constexpr uint64_t protagonistKeys[] = {
-                0x6B13B6B43F959856ull,
-                0xFBF1DAE41545B75Dull
-            };
-            for (uint64_t key : protagonistKeys) {
-                if (!vh::invoke<BOOL>(
-                        0xF848F103C6D37271ull, key))
-                    continue;
-                vh::invoke<void>(
-                    0x9DB903CF05D701C5ull, key, TRUE
-                );
-                bool loaded = false;
-                for (int i = 0; i < 100; ++i) {
-                    if (vh::invoke<BOOL>(
-                            0x622A2E49ED7C4747ull, key)) {
-                        loaded = true;
-                        break;
-                    }
-                    WAIT(50);
-                }
-                if (!loaded)
-                    continue;
-
-                Ped fallback{};
-                if (!spawnPed(
-                        key, position, heading, &fallback) ||
-                    !fallback.valid())
-                    continue;
-
-                BOOL changed =
-                    _UNNAMED::_0x0AB768C90340657C(
-                        PLAYER::GET_PLAYER_INDEX(),
-                        fallback, TRUE, TRUE, TRUE
-                    );
-                vh::invoke<void>(
-                    0xD742B065B5269106ull, key
-                );
-                if (changed) {
-                    ENTITY::SET_ENTITY_VISIBLE(fallback, TRUE);
-                    ENTITY::SET_ENTITY_COLLISION(
-                        fallback, TRUE, TRUE, TRUE
-                    );
-                    ENTITY::SET_ENTITY_MAX_HEALTH(fallback, 1000);
-                    ENTITY::SET_ENTITY_HEALTH(
-                        fallback, 1000, Entity{}, FALSE, FALSE
-                    );
-                    restoreCapturedAppearance(fallback);
-                    if (restoreVehicle.valid())
-                        PED::SET_PED_INTO_VEHICLE(
-                            fallback, restoreVehicle, -1
-                        );
-                    if (replacement.valid() &&
-                        replacement != fallback &&
-                        ENTITY::DOES_ENTITY_EXIST(replacement)) {
-                        ENTITY::SET_ENTITY_VISIBLE(replacement, FALSE);
-                        ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
-                            reinterpret_cast<Any>(&replacement)
-                        );
-                    }
-                    controlledPlayer_ = Ped{};
-                    originalPlayer_ = fallback;
-                    originalModelKey_ = key;
-                    return true;
-                }
-            }
             controlledPlayer_ = Ped{};
             return false;
         }
@@ -920,7 +852,11 @@ public:
                 ? ENTITY::GET_ENTITY_HEADING(replacement)
                 : ENTITY::GET_ENTITY_HEADING(originalPlayer_);
         Vehicle restoreVehicle =
-            replacement.valid() ? this->currentVehicle() : Vehicle{};
+            originalVehicle_.valid()
+                ? originalVehicle_
+                : replacement.valid()
+                    ? this->currentVehicle()
+                    : Vehicle{};
 
         ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, TRUE);
         ENTITY::SET_ENTITY_COLLISION(
@@ -1000,7 +936,9 @@ public:
         restoreCapturedAppearance(originalPlayer_);
         if (restoreVehicle.valid())
             PED::SET_PED_INTO_VEHICLE(
-                originalPlayer_, restoreVehicle, -1
+                originalPlayer_,
+                restoreVehicle,
+                originalSeat_ >= 0 ? originalSeat_ : -1
             );
         if (snapshotReady_) {
             if (originalWantedLevel_ > 0) {
@@ -1027,6 +965,8 @@ public:
         controlledPlayer_ = Ped{};
         originalPlayer_ = Ped{};
         snapshotReady_ = false;
+        originalVehicle_ = Vehicle{};
+        originalSeat_ = -1;
         return changed &&
             (!appearanceSnapshotReady_ || appearanceRestored_);
     }
@@ -1409,6 +1349,8 @@ public:
     void reset() override {
         stopAutoDrive();
         restoreOriginalPlayer();
+        originalVehicle_ = Vehicle{};
+        originalSeat_ = -1;
         setPlayerInvulnerable(false);
         setPlayerStaminaInfinite(false);
         setPlayerNoRagdoll(false);
@@ -1633,6 +1575,8 @@ private:
     Ped originalPlayer_{};
     Ped controlledPlayer_{};
     uint64_t originalModelKey_{};
+    Vehicle originalVehicle_{};
+    int originalSeat_ = -1;
     uint32_t originalCharacterHash_{};
     uint32_t originalOutfitHash_{};
     bool appearanceRestored_ = false;
