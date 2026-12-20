@@ -425,6 +425,91 @@ void registerPlayerMods() {
             }
         ));
     }
+    r.add(makeSubmenu(
+        "player.criminal_profile",
+        "Criminal Profile",
+        "Change wanted level, police attention, pursuit difficulty, and law response.",
+        Category::Player,
+        "player.criminal_profile."
+    ));
+    r.add(makeAction(
+        "player.criminal_profile.clean",
+        "Clean Criminal Record",
+        "Clear pursuit, cancel reports, and reset wanted difficulty.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            PLAYER::CLEAR_PLAYER_WANTED_LEVEL(ped);
+            PLAYER::RESET_WANTED_LEVEL_DIFFICULTY(ped);
+            PLAYER::RESET_PLAYER_ARREST_STATE(ped);
+            vh::invoke<void>(0x898F4E904B06F050ull);
+            return game().clearWanted();
+        }
+    ));
+    r.add(makeAction(
+        "player.criminal_profile.low",
+        "Low Criminal Profile",
+        "Set low wanted difficulty and ignore one-star pursuit.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            PLAYER::SET_WANTED_LEVEL_DIFFICULTY(ped, 0.15f);
+            PLAYER::RESET_PLAYER_ARREST_STATE(ped);
+            return game().clearWanted();
+        }
+    ));
+    r.add(makeAction(
+        "player.criminal_profile.normal",
+        "Normal Criminal Profile",
+        "Restore standard wanted difficulty and law response.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            PLAYER::SET_WANTED_LEVEL_DIFFICULTY(ped, 0.50f);
+            PLAYER::RESET_WANTED_LEVEL_DIFFICULTY(ped);
+            PLAYER::SET_MAX_WANTED_LEVEL(5);
+            PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(ped, FALSE);
+            PLAYER::SET_POLICE_IGNORE_PLAYER(ped, FALSE);
+            return true;
+        }
+    ));
+    r.add(makeAction(
+        "player.criminal_profile.high",
+        "High Criminal Profile",
+        "Set high wanted difficulty and maximum law response.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            PLAYER::SET_WANTED_LEVEL_DIFFICULTY(ped, 0.90f);
+            PLAYER::SET_MAX_WANTED_LEVEL(5);
+            return game().setWantedLevel(5);
+        }
+    ));
+    r.add(makeToggle(
+        "player.criminal_profile.ignore_law",
+        "Police Ignore Profile",
+        "Make police ignore the player while preserving normal controls.",
+        Category::Player,
+        [](bool value) {
+            return game().setPoliceIgnore(value);
+        }
+    ));
     r.add(makeToggle("player.never_wanted", "Never Wanted",
         "Prevent wanted-level increases.", Category::Player,
         [](bool value) {
