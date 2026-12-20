@@ -258,6 +258,21 @@ bool stayUndressedEnabled() {
     return stayUndressed;
 }
 
+bool captureAppearanceSnapshot() {
+    return saveSnapshot();
+}
+
+bool restoreAppearanceSnapshot(Entity ped) {
+    if (!ped.valid())
+        return false;
+
+    const int inventory =
+        INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(ped);
+    if (inventory <= 0)
+        return false;
+    return restoreSnapshot();
+}
+
 void registerWardrobeMods() {
     auto& r = registry();
     r.add(makeSubmenu(

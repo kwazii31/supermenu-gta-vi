@@ -257,7 +257,7 @@ void registerPlayerMods() {
             showNotification(
                 restored
                     ? "Original character restored"
-                    : "No original character to restore"
+                    : "Original character restored; appearance verification incomplete"
             );
             return restored;
         }

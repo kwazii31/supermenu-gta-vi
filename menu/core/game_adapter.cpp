@@ -6,6 +6,7 @@
 
 #include "../../../vicemenu/sdk/inc/main.h"
 #include "../../../vicemenu/sdk/inc/natives.h"
+#include "../mods/settings-mods/wardrobe.h"
 
 namespace supermenu {
 
@@ -554,6 +555,13 @@ public:
         if (!controlledPlayer_.valid()) {
             originalPlayer_ = current;
             originalModelKey_ = currentModel;
+            captureAppearanceSnapshot();
+            originalCharacterHash_ =
+                PERSCHAR::VI_GET_PERSCHAR_CHARACTER_HASH(current);
+            originalOutfitHash_ =
+                PERSCHAR::_GET_PERSCHAR_OUTFIT(
+                    originalCharacterHash_
+                );
             originalPosition_ =
                 ENTITY::GET_ENTITY_COORDS(current, TRUE);
             originalHeading_ =
@@ -565,6 +573,9 @@ public:
                     current
                 );
             snapshotReady_ = true;
+            appearanceSnapshotReady_ =
+                captureAppearanceSnapshot();
+            appearanceRestored_ = false;
         }
 
         if (!vh::invoke<BOOL>(
@@ -746,6 +757,7 @@ public:
             FALSE,
             FALSE
         );
+        restoreCapturedAppearance(restored);
         if (restoreVehicle.valid())
             PED::SET_PED_INTO_VEHICLE(
                 restored, restoreVehicle, -1
@@ -778,7 +790,8 @@ public:
         vh::invoke<void>(
             0xD742B065B5269106ull, modelKey
         );
-        return true;
+        return !appearanceSnapshotReady_ ||
+            appearanceRestored_;
     }
 
     bool restoreOriginalPlayerAtStart() override {
@@ -871,6 +884,7 @@ public:
                     ENTITY::SET_ENTITY_HEALTH(
                         fallback, 1000, Entity{}, FALSE, FALSE
                     );
+                    restoreCapturedAppearance(fallback);
                     if (restoreVehicle.valid())
                         PED::SET_PED_INTO_VEHICLE(
                             fallback, restoreVehicle, -1
@@ -983,6 +997,7 @@ public:
                 : 1000,
             Entity{}, FALSE, FALSE
         );
+        restoreCapturedAppearance(originalPlayer_);
         if (restoreVehicle.valid())
             PED::SET_PED_INTO_VEHICLE(
                 originalPlayer_, restoreVehicle, -1
@@ -1012,7 +1027,8 @@ public:
         controlledPlayer_ = Ped{};
         originalPlayer_ = Ped{};
         snapshotReady_ = false;
-        return true;
+        return changed &&
+            (!appearanceSnapshotReady_ || appearanceRestored_);
     }
 
     bool animalJump() override {
@@ -1412,6 +1428,33 @@ public:
     }
 
 private:
+    bool restoreCapturedAppearance(Ped ped) {
+        if (!ped.valid())
+            return false;
+
+        if (originalCharacterHash_ != 0 &&
+            originalOutfitHash_ != 0) {
+            PERSCHAR::_SET_PERSCHAR_OUTFIT(
+                originalCharacterHash_,
+                originalOutfitHash_
+            );
+        }
+
+        bool outfitRestored = false;
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            if (restoreAppearanceSnapshot(ped)) {
+                outfitRestored = true;
+                break;
+            }
+            WAIT(100);
+        }
+
+        // TODO(verify in game): head, face, hair, tattoos and cosmetics
+        // require GTA VI-native component APIs not present in this SDK.
+        appearanceRestored_ = outfitRestored;
+        return appearanceRestored_;
+    }
+
     void hideOriginalIfNeeded(Ped ped) {
         if (!ped.valid() || ped != originalPlayer_)
             return;
@@ -1590,12 +1633,16 @@ private:
     Ped originalPlayer_{};
     Ped controlledPlayer_{};
     uint64_t originalModelKey_{};
+    uint32_t originalCharacterHash_{};
+    uint32_t originalOutfitHash_{};
+    bool appearanceRestored_ = false;
     Vector3 originalPosition_{};
     float originalHeading_ = 0.f;
     int originalHealth_ = 1000;
     int originalWantedLevel_ = 0;
     bool snapshotReady_ = false;
     bool revertToStart_ = false;
+    bool appearanceSnapshotReady_ = false;
 };
 
 SdkGameAdapter instance;
