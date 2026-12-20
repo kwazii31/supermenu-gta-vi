@@ -796,6 +796,11 @@ public:
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
         {
+            if (snapshotReady_ && originalModelKey_ != 0 &&
+                originalModelKey_ != 0x6B13B6B43F959856ull &&
+                originalModelKey_ != 0xFBF1DAE41545B75Dull) {
+                return restoreOriginalModel(originalModelKey_);
+            }
             Vector3 position =
                 replacement.valid()
                     ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
