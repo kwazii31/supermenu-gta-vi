@@ -81,7 +81,7 @@ void registerPlayerMods() {
         "player.criminal_profile",
         "Criminal Profile",
         "Change wanted level, police attention, pursuit difficulty, and law response.",
-        Category::Player,
+        Category::CriminalProfile,
         "player.criminal_profile."
     ));
     r.add(makeSubmenu(
@@ -350,7 +350,7 @@ void registerPlayerMods() {
         "player.noclip",
         "Noclip / Fly",
         "Fly through walls and terrain; WASD moves with the camera.",
-        Category::Player,
+        Category::Movement,
         [](bool value) {
             return game().setNoclip(value);
         }
@@ -359,7 +359,7 @@ void registerPlayerMods() {
         "player.noclip_speed",
         "Noclip Speed",
         "Flight speed in meters per second.",
-        Category::Player,
+        Category::Movement,
         1.f,
         50.f,
         [](float value) {
@@ -549,18 +549,11 @@ void registerPlayerMods() {
             }
         ));
     }
-    r.add(makeSubmenu(
-        "player.criminal_profile",
-        "Criminal Profile",
-        "Change wanted level, police attention, pursuit difficulty, and law response.",
-        Category::Player,
-        "player.criminal_profile."
-    ));
     r.add(makeAction(
         "player.criminal_profile.clean",
         "Clean Criminal Record",
         "Clear pursuit, cancel reports, and reset wanted difficulty.",
-        Category::Player,
+        Category::CriminalProfile,
         [] {
             Ped ped = PLAYER::GET_PLAYER_PED(
                 PLAYER::GET_PLAYER_INDEX()
@@ -578,7 +571,7 @@ void registerPlayerMods() {
         "player.criminal_profile.low",
         "Low Criminal Profile",
         "Set low wanted difficulty and ignore one-star pursuit.",
-        Category::Player,
+        Category::CriminalProfile,
         [] {
             Ped ped = PLAYER::GET_PLAYER_PED(
                 PLAYER::GET_PLAYER_INDEX()
@@ -594,7 +587,7 @@ void registerPlayerMods() {
         "player.criminal_profile.normal",
         "Normal Criminal Profile",
         "Restore standard wanted difficulty and law response.",
-        Category::Player,
+        Category::CriminalProfile,
         [] {
             Ped ped = PLAYER::GET_PLAYER_PED(
                 PLAYER::GET_PLAYER_INDEX()
@@ -613,7 +606,7 @@ void registerPlayerMods() {
         "player.criminal_profile.high",
         "High Criminal Profile",
         "Set high wanted difficulty and maximum law response.",
-        Category::Player,
+        Category::CriminalProfile,
         [] {
             Ped ped = PLAYER::GET_PLAYER_PED(
                 PLAYER::GET_PLAYER_INDEX()
@@ -629,7 +622,7 @@ void registerPlayerMods() {
         "player.criminal_profile.ignore_law",
         "Police Ignore Profile",
         "Make police ignore the player while preserving normal controls.",
-        Category::Player,
+        Category::CriminalProfile,
         [](bool value) {
             return game().setPoliceIgnore(value);
         }

@@ -12,6 +12,8 @@ enum class Category {
     Player,
     Spawners,
     Spawning,
+    CriminalProfile,
+    Movement,
     Vehicles,
     Weapons,
     World,

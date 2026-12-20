@@ -747,6 +747,8 @@ Tab tabs[] = {
     { "PLAYER", nullptr, 0, supermenu::Category::Player, true },
     { "TRANSFORMATIONS", nullptr, 0, supermenu::Category::Spawners, false, true },
     { "SPAWN", nullptr, 0, supermenu::Category::Spawning, false, true },
+    { "CRIMINAL", nullptr, 0, supermenu::Category::CriminalProfile, false, true },
+    { "MOVEMENT", nullptr, 0, supermenu::Category::Movement, false, true },
     { "VEHICLES", nullptr, 0, supermenu::Category::Vehicles, false, true },
     { "WEAPONS", nullptr, 0, supermenu::Category::Weapons, false, true },
     { "WORLD", nullptr, 0, supermenu::Category::World, false, true },
