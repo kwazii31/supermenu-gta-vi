@@ -28,6 +28,11 @@ public:
     virtual bool spawnPedByKey(uint64_t modelKey) = 0;
     virtual bool transformPlayerByKey(uint64_t modelKey) = 0;
     virtual bool restoreOriginalPlayer() = 0;
+    // Same as restoreOriginalPlayer(), but returns you to the spot where
+    // you first transformed. (Default: same as the normal revert.)
+    virtual bool restoreOriginalPlayerAtStart() {
+        return restoreOriginalPlayer();
+    }
     virtual bool restoreOriginalModel(uint64_t modelKey) = 0;
     virtual bool animalJump() = 0;
     virtual bool animalBark() = 0;

@@ -250,7 +250,7 @@ void registerPlayerMods() {
     r.add(makeAction(
         "player.revert_character",
         "Revert to Original Character",
-        "Return from an animal or ped transformation.",
+        "Back to your real character with the same outfit and weapons, right where you are now.",
         Category::Spawners,
         [] {
             const bool restored = game().restoreOriginalPlayer();
@@ -263,9 +263,24 @@ void registerPlayerMods() {
         }
     ));
     r.add(makeAction(
+        "player.revert_start",
+        "Revert to Start Spot",
+        "Back to your real character at the place where you first transformed.",
+        Category::Spawners,
+        [] {
+            const bool restored = game().restoreOriginalPlayerAtStart();
+            showNotification(
+                restored
+                    ? "Original character restored at start spot"
+                    : "No original character to restore"
+            );
+            return restored;
+        }
+    ));
+    r.add(makeAction(
         "player.restore_lucia",
         "Restore Lucia",
-        "Restore the Lucia protagonist model at the saved character position.",
+        "Makes a fresh Lucia. Your outfit and weapons are NOT kept. Use Revert to Original Character to keep them.",
         Category::Spawners,
         [] {
             const bool restored =
@@ -281,7 +296,7 @@ void registerPlayerMods() {
     r.add(makeAction(
         "player.restore_jason",
         "Restore Jason",
-        "Restore the Jason protagonist model at the saved character position.",
+        "Makes a fresh Jason. Your outfit and weapons are NOT kept. Use Revert to Original Character to keep them.",
         Category::Spawners,
         [] {
             const bool restored =

@@ -1,3 +1,5 @@
+#include <cstdint>
+
 struct WeaponCatalogEntry { const char* name; uint32_t hash; };
 inline constexpr WeaponCatalogEntry weaponCatalog[] = {
     { ".22 LR", 0x7D031916u },

@@ -546,6 +546,9 @@ public:
         if (!current.valid())
             return false;
 
+        // True when you are still your real character (not yet an animal)
+        const bool firstTransform = !controlledPlayer_.valid();
+
         const uint64_t currentModel =
             ENTITY::GET_ENTITY_MODEL(current);
         if (!controlledPlayer_.valid()) {
@@ -638,10 +641,26 @@ public:
         PED::SET_PED_CONFIG_FLAG(replacement, 337, TRUE);
         PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 46, TRUE);
         PED::SET_PED_COMBAT_ATTRIBUTES(replacement, 5, FALSE);
-        // Keep the original ped live and available for restoration.
-        ENTITY::SET_ENTITY_VISIBLE(current, TRUE);
-        ENTITY::SET_ENTITY_COLLISION(current, TRUE, TRUE, TRUE);
-        ENTITY::FREEZE_ENTITY_POSITION(current, FALSE);
+        if (firstTransform) {
+            // Keep the original ped live and available for restoration.
+            ENTITY::SET_ENTITY_VISIBLE(current, TRUE);
+            ENTITY::SET_ENTITY_COLLISION(current, TRUE, TRUE, TRUE);
+            ENTITY::FREEZE_ENTITY_POSITION(current, FALSE);
+
+            // Protect it while you play as the animal, so the game cannot
+            // remove or kill it. Your outfit and weapons live on this ped.
+            ENTITY::SET_ENTITY_AS_MISSION_ENTITY(current, TRUE, TRUE);
+            ENTITY::SET_ENTITY_INVINCIBLE(current, TRUE);
+            ENTITY::SET_ENTITY_CAN_BE_DAMAGED(current, FALSE);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(current, TRUE);
+            PED::SET_PED_KEEP_TASK(current, TRUE);
+        } else if (current != originalPlayer_) {
+            // Switching from one animal to another: clean up the old animal
+            ENTITY::SET_ENTITY_VISIBLE(current, FALSE);
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&current)
+            );
+        }
         if (currentVehicleBefore.valid())
             PED::SET_PED_INTO_VEHICLE(
                 replacement, currentVehicleBefore, -1
@@ -742,6 +761,16 @@ public:
                 reinterpret_cast<Any>(&replacement)
             );
         }
+        if (originalPlayer_.valid() &&
+            originalPlayer_ != restored &&
+            originalPlayer_ != replacement &&
+            ENTITY::DOES_ENTITY_EXIST(originalPlayer_)) {
+            ENTITY::SET_ENTITY_INVINCIBLE(originalPlayer_, FALSE);
+            ENTITY::SET_ENTITY_VISIBLE(originalPlayer_, FALSE);
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(
+                reinterpret_cast<Any>(&originalPlayer_)
+            );
+        }
         controlledPlayer_ = Ped{};
         originalPlayer_ = restored;
         originalModelKey_ = modelKey;
@@ -750,6 +779,13 @@ public:
             0xD742B065B5269106ull, modelKey
         );
         return true;
+    }
+
+    bool restoreOriginalPlayerAtStart() override {
+        revertToStart_ = true;
+        const bool restored = restoreOriginalPlayer();
+        revertToStart_ = false;
+        return restored;
     }
 
     bool restoreOriginalPlayer() override {
@@ -840,13 +876,13 @@ public:
         }
 
         Vector3 position =
-            snapshotReady_
+            (snapshotReady_ && revertToStart_)
                 ? originalPosition_
                 : replacement.valid()
                 ? ENTITY::GET_ENTITY_COORDS(replacement, TRUE)
                 : ENTITY::GET_ENTITY_COORDS(originalPlayer_, TRUE);
         const float heading =
-            snapshotReady_
+            (snapshotReady_ && revertToStart_)
                 ? originalHeading_
                 : replacement.valid()
                 ? ENTITY::GET_ENTITY_HEADING(replacement)
@@ -1541,6 +1577,7 @@ private:
     int originalHealth_ = 1000;
     int originalWantedLevel_ = 0;
     bool snapshotReady_ = false;
+    bool revertToStart_ = false;
 };
 
 SdkGameAdapter instance;
