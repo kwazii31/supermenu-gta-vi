@@ -27,6 +27,8 @@ constexpr int kAsPlayerRanks[] =
 constexpr int kAsPlayerRankCount =
     int(sizeof(kAsPlayerRanks) /
         sizeof(kAsPlayerRanks[0]));
+constexpr int kAsPlayerBlocking[] =
+    {25, 131, 197, 724};
 
 bool memReadable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi{};
@@ -630,6 +632,15 @@ public:
                         current,
                         kAsPlayerBlockers[i]
                     ) != FALSE;
+            Hash weaponHash = 0;
+            WEAPON::GET_CURRENT_PED_WEAPON(
+                current,
+                reinterpret_cast<Any>(&weaponHash),
+                0,
+                FALSE
+            );
+            originalWeaponHash_ =
+                static_cast<uint32_t>(weaponHash);
         }
 
         // True when you are still your real character (not yet an animal)
@@ -770,6 +781,23 @@ public:
                 kAsPlayerBlockers[i],
                 FALSE
             );
+        if (originalWeaponHash_ != 0 &&
+            WEAPON::HAS_PED_GOT_WEAPON(
+                replacement,
+                static_cast<Hash>(originalWeaponHash_),
+                0,
+                FALSE
+            )) {
+            WEAPON::SET_CURRENT_PED_WEAPON(
+                replacement,
+                static_cast<Hash>(originalWeaponHash_),
+                TRUE,
+                0,
+                FALSE,
+                FALSE,
+                0
+            );
+        }
         PED::SET_PED_CAN_RAGDOLL(replacement, TRUE);
         PED::SET_PED_COMBAT_MOVEMENT(replacement, 2);
         PED::SET_PED_KEEP_TASK(replacement, TRUE);
@@ -1834,6 +1862,7 @@ private:
     uint32_t originalRelationshipHome_ = 0;
     uint32_t originalPersonality_ = 0;
     uint32_t originalBrawlingStyle_ = 0;
+    uint32_t originalWeaponHash_ = 0;
     int originalMaxHealth_ = 1000;
     int originalRanks_[kAsPlayerRankCount] = {};
     bool originalBlockingFlags_[4] = {};
