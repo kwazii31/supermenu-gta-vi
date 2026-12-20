@@ -1593,7 +1593,8 @@ void rebuildRegistryItems(const Tab& tab) {
                     g_registryItems.end(),
                     [&](supermenu::Feature* feature) {
                         if (feature->id == "player.spawner" ||
-                            feature->id == "player.animals")
+                            feature->id == "player.animals" ||
+                            feature->id == "player.criminal_profile")
                             return false;
                         for (const std::string& prefix :
                              submenuPrefixes) {

@@ -78,6 +78,13 @@ void registerPlayerMods() {
     auto& r = registry();
 
     r.add(makeSubmenu(
+        "player.criminal_profile",
+        "Criminal Profile",
+        "Change wanted level, police attention, pursuit difficulty, and law response.",
+        Category::Player,
+        "player.criminal_profile."
+    ));
+    r.add(makeSubmenu(
         "player.spawner",
         "Player Transformation",
         "Browse and transform into verified player and character models.",
