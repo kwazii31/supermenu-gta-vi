@@ -339,6 +339,26 @@ void registerPlayerMods() {
         [](bool value) {
             return game().setPlayerFrozen(value);
         }));
+    r.add(makeToggle(
+        "player.noclip",
+        "Noclip / Fly",
+        "Fly through walls and terrain; WASD moves with the camera.",
+        Category::Player,
+        [](bool value) {
+            return game().setNoclip(value);
+        }
+    ));
+    r.add(makeSlider(
+        "player.noclip_speed",
+        "Noclip Speed",
+        "Flight speed in meters per second.",
+        Category::Player,
+        1.f,
+        50.f,
+        [](float value) {
+            return game().setNoclipSpeed(value);
+        }
+    ));
     r.add(makeAction("player.heal", "Heal Player",
         "Restore health and vitals.", Category::Player,
         [] { return game().healPlayer(); }));

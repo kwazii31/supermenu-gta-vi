@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <intrin.h>
+#include <cmath>
 
 #include "../../../vicemenu/sdk/inc/main.h"
 #include "../../../vicemenu/sdk/inc/natives.h"
@@ -244,6 +245,53 @@ public:
         Ped ped = player();
         if (!ped.valid()) return false;
         ENTITY::FREEZE_ENTITY_POSITION(ped, frozen);
+        return true;
+    }
+
+    bool setNoclip(bool enabled) override {
+        if (enabled) {
+            Entity ent = player();
+            if (!ent.valid())
+                return false;
+            Vehicle vehicle = currentVehicle();
+            if (vehicle.valid())
+                ent = vehicle;
+            noclipEntity_ = ent;
+            noclipPed_ = player();
+            noclipPosition_ =
+                ENTITY::GET_ENTITY_COORDS(ent, TRUE);
+            ENTITY::SET_ENTITY_COLLISION(
+                ent, FALSE, FALSE, FALSE
+            );
+            ENTITY::FREEZE_ENTITY_POSITION(ent, TRUE);
+            ENTITY::SET_ENTITY_INVINCIBLE(ent, TRUE);
+        } else {
+            if (noclipEntity_.valid()) {
+                ENTITY::RESET_ENTITY_ALPHA(noclipEntity_);
+                ENTITY::SET_ENTITY_COLLISION(
+                    noclipEntity_, TRUE, TRUE, FALSE
+                );
+                ENTITY::FREEZE_ENTITY_POSITION(
+                    noclipEntity_, FALSE
+                );
+                ENTITY::SET_ENTITY_VELOCITY(
+                    noclipEntity_,
+                    Vector3{0.f, 0.f, 0.f, 0.f}
+                );
+            }
+            if (noclipPed_.valid())
+                ENTITY::RESET_ENTITY_ALPHA(noclipPed_);
+            noclipEntity_ = Entity{};
+            noclipPed_ = Ped{};
+        }
+        noclipEnabled_ = enabled;
+        return true;
+    }
+
+    bool setNoclipSpeed(float metersPerSecond) override {
+        noclipSpeed_ = std::clamp(
+            metersPerSecond, 1.f, 50.f
+        );
         return true;
     }
 
@@ -1286,6 +1334,7 @@ public:
     void tick() override {
         Ped ped = player();
         if (!ped.valid()) return;
+        tickNoclip(ped);
         if (controlledPlayer_.valid() &&
             ped == controlledPlayer_) {
             PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, TRUE);
@@ -1348,6 +1397,7 @@ public:
 
     void reset() override {
         stopAutoDrive();
+        setNoclip(false);
         restoreOriginalPlayer();
         originalVehicle_ = Vehicle{};
         originalSeat_ = -1;
@@ -1370,6 +1420,96 @@ public:
     }
 
 private:
+    void tickNoclip(Ped ped) {
+        if (!noclipEnabled_)
+            return;
+
+        Vehicle vehicle = currentVehicle();
+        Entity target =
+            vehicle.valid() ? vehicle : ped;
+        if (!target.valid()) {
+            setNoclip(false);
+            return;
+        }
+        if (target != noclipEntity_) {
+            setNoclip(false);
+            setNoclip(true);
+            return;
+        }
+
+        Vector3 rot =
+            CAM::GET_GAMEPLAY_CAM_ROT(2);
+        const float yaw =
+            rot.z * 0.01745329252f;
+        const float pitch =
+            rot.x * 0.01745329252f;
+
+        float forward = 0.f;
+        float side = 0.f;
+        float up = 0.f;
+        if (GetAsyncKeyState('W') & 0x8000)
+            forward += 1.f;
+        if (GetAsyncKeyState('S') & 0x8000)
+            forward -= 1.f;
+        if (GetAsyncKeyState('D') & 0x8000)
+            side += 1.f;
+        if (GetAsyncKeyState('A') & 0x8000)
+            side -= 1.f;
+        if ((GetAsyncKeyState(VK_SPACE) & 0x8000) ||
+            (GetAsyncKeyState('E') & 0x8000))
+            up += 1.f;
+        if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) ||
+            (GetAsyncKeyState('Q') & 0x8000))
+            up -= 1.f;
+
+        static ULONGLONG last = 0;
+        const ULONGLONG now = GetTickCount64();
+        float dt =
+            last == 0
+                ? 1.f / 60.f
+                : (std::min)(
+                    0.05f,
+                    float(now - last) / 1000.f
+                );
+        last = now;
+        const float speed =
+            noclipSpeed_ *
+            ((GetAsyncKeyState(VK_SHIFT) & 0x8000)
+                ? 4.f
+                : 1.f);
+
+        const float dx =
+            -std::sin(yaw) *
+                std::cos(pitch) * forward +
+            std::cos(yaw) * side;
+        const float dy =
+            std::cos(yaw) *
+                std::cos(pitch) * forward +
+            std::sin(yaw) * side;
+        const float dz =
+            std::sin(pitch) * forward + up;
+
+        noclipPosition_.x += dx * speed * dt;
+        noclipPosition_.y += dy * speed * dt;
+        noclipPosition_.z += dz * speed * dt;
+
+        ENTITY::SET_ENTITY_COORDS(
+            target,
+            noclipPosition_,
+            FALSE,
+            FALSE,
+            FALSE,
+            FALSE,
+            0.f
+        );
+        ENTITY::SET_ENTITY_HEADING(target, yaw);
+        ENTITY::FREEZE_ENTITY_POSITION(target, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(
+            target, FALSE, FALSE, FALSE
+        );
+        ENTITY::SET_ENTITY_INVINCIBLE(target, TRUE);
+    }
+
     bool restoreCapturedAppearance(Ped ped) {
         if (!ped.valid())
             return false;
@@ -1587,6 +1727,11 @@ private:
     bool snapshotReady_ = false;
     bool revertToStart_ = false;
     bool appearanceSnapshotReady_ = false;
+    bool noclipEnabled_ = false;
+    float noclipSpeed_ = 10.f;
+    Entity noclipEntity_{};
+    Ped noclipPed_{};
+    Vector3 noclipPosition_{};
 };
 
 SdkGameAdapter instance;

@@ -14,6 +14,8 @@ public:
     virtual bool healPlayer() = 0;
     virtual bool setPlayerVisible(bool visible) = 0;
     virtual bool setPlayerFrozen(bool frozen) = 0;
+    virtual bool setNoclip(bool enabled) = 0;
+    virtual bool setNoclipSpeed(float metersPerSecond) = 0;
     virtual bool setPlayerAlpha(int alpha) = 0;
     virtual bool clearWanted() = 0;
     virtual bool setNeverWanted(bool enabled) = 0;
