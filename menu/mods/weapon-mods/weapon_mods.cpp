@@ -151,6 +151,22 @@ std::string weaponCategorySlug(const char* group) {
 
 void registerWeaponMods() {
     auto& r = registry();
+    r.add(makeSubmenu(
+        "weapon.combat",
+        "Combat Assistance",
+        "Weapon firing and restricted-area assistance.",
+        Category::Weapons,
+        "weapon.combat."
+    ));
+    r.add(makeToggle(
+        "weapon.combat.shoot_anywhere",
+        "Shoot Anywhere",
+        "Clear restricted-area firing disables every frame.",
+        Category::Weapons,
+        [](bool value) {
+            return game().setShootAnywhere(value);
+        }
+    ));
     r.add(makeToggle("weapon.infinite_ammo", "Infinite Ammo",
         "Maintain the current weapon clip.", Category::Weapons,
         [](bool value) {

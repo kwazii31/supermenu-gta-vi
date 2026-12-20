@@ -306,6 +306,25 @@ public:
         return true;
     }
 
+    bool setShootAnywhere(bool enabled) override {
+        shootAnywhere_ = enabled;
+        Ped ped = player();
+        if (!ped.valid())
+            return false;
+        PLAYER::DISABLE_PLAYER_FIRING(
+            static_cast<Any>(ped.a),
+            enabled ? FALSE : TRUE
+        );
+        PLAYER::DISABLE_PLAYER_FIRING(
+            PLAYER::GET_PLAYER_INDEX(),
+            enabled ? FALSE : TRUE
+        );
+        if (!enabled)
+            return true;
+        ENTITY::SET_ENTITY_HAS_GRAVITY(ped, TRUE);
+        return true;
+    }
+
     bool setPlayerAlpha(int alpha) override {
         Ped ped = player();
         if (!ped.valid()) return false;
@@ -1110,29 +1129,6 @@ public:
                     originalRanks_[i]
                 );
         }
-        for (int i = 0; i < 4; ++i)
-            PED::SET_PED_CONFIG_FLAG(
-                originalPlayer_,
-                kAsPlayerBlockers[i],
-                originalBlockingFlags_[i]
-            );
-        if (originalWeaponHash_ != 0 &&
-            WEAPON::HAS_PED_GOT_WEAPON(
-                originalPlayer_,
-                static_cast<Hash>(originalWeaponHash_),
-                0,
-                FALSE
-            )) {
-            WEAPON::SET_CURRENT_PED_WEAPON(
-                originalPlayer_,
-                static_cast<Hash>(originalWeaponHash_),
-                TRUE,
-                0,
-                FALSE,
-                FALSE,
-                0
-            );
-        }
         if (snapshotReady_) {
             if (originalWantedLevel_ > 0) {
                 PLAYER::SET_MAX_WANTED_LEVEL(5);
@@ -1479,6 +1475,8 @@ public:
     void tick() override {
         Ped ped = player();
         if (!ped.valid()) return;
+        if (shootAnywhere_)
+            tickShootAnywhere(ped);
         tickNoclip(ped);
         if (controlledPlayer_.valid() &&
             ped == controlledPlayer_) {
@@ -1543,6 +1541,7 @@ public:
     void reset() override {
         stopAutoDrive();
         setNoclip(false);
+        setShootAnywhere(false);
         restoreOriginalPlayer();
         originalVehicle_ = Vehicle{};
         originalSeat_ = -1;
@@ -1565,6 +1564,18 @@ public:
     }
 
 private:
+    void tickShootAnywhere(Ped ped) {
+        PLAYER::DISABLE_PLAYER_FIRING(
+            static_cast<Any>(ped.a),
+            FALSE
+        );
+        PLAYER::DISABLE_PLAYER_FIRING(
+            PLAYER::GET_PLAYER_INDEX(),
+            FALSE
+        );
+        PED::SET_PED_CONFIG_FLAG(ped, 337, FALSE);
+    }
+
     void tickNoclip(Ped ped) {
         if (!noclipEnabled_)
             return;
@@ -1881,6 +1892,7 @@ private:
     int originalRanks_[kAsPlayerRankCount] = {};
     bool originalBlockingFlags_[4] = {};
     bool noclipEnabled_ = false;
+    bool shootAnywhere_ = false;
     float noclipSpeed_ = 10.f;
     Entity noclipEntity_{};
     Ped noclipPed_{};
