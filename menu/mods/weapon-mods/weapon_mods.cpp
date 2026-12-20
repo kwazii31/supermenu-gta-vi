@@ -319,10 +319,7 @@ void registerWeaponMods() {
             }
         );
         weapon.available =
-            WEAPON::IS_WEAPON_VALID(entry.hash);
-        if (!weapon.available)
-            weapon.unavailableReason =
-                "Weapon not valid in this GTA build";
+            true;
         r.add(std::move(weapon));
     }
 
@@ -344,10 +341,7 @@ void registerWeaponMods() {
             }
         );
         weapon.available =
-            WEAPON::IS_WEAPON_VALID(entry.hash);
-        if (!weapon.available)
-            weapon.unavailableReason =
-                "Weapon not valid in this GTA build";
+            true;
         r.add(std::move(weapon));
     }
 

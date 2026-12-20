@@ -1672,16 +1672,6 @@ void rebuildRegistryItems(const Tab& tab) {
         );
     }
 
-    g_registryItems.erase(
-        std::remove_if(
-            g_registryItems.begin(),
-            g_registryItems.end(),
-            [](supermenu::Feature* feature) {
-                return !feature->available;
-            }
-        ),
-        g_registryItems.end()
-    );
 
     if (!g_searchMode) {
         std::vector<std::string> groupOrder;
