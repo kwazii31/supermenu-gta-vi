@@ -18,6 +18,15 @@ constexpr size_t kPinRva = 0x381A110;
 constexpr size_t kUnpinRva = 0x205D410;
 constexpr uint64_t kVehicleTaskHash = 0xB160382E3F59FF92ull;
 constexpr uint64_t kGiveItemAsync = 0xF6B90B9A3B4F8493ull;
+constexpr uint32_t kPlayerHealthConfig = 0xBACA8EF9u;
+constexpr int kAsPlayerBlockers[] =
+    {25, 131, 197, 724};
+constexpr int kAsPlayerRanks[] =
+    {0, 1, 2, 3, 19, 20, 24, 25, 26, 27,
+     29, 30, 31, 32, 33, 35};
+constexpr int kAsPlayerRankCount =
+    int(sizeof(kAsPlayerRanks) /
+        sizeof(kAsPlayerRanks[0]));
 
 bool memReadable(uint64_t p, size_t n) {
     MEMORY_BASIC_INFORMATION mi{};
@@ -595,6 +604,34 @@ public:
         if (!current.valid())
             return false;
 
+        if (!controlledPlayer_.valid()) {
+            originalRelationshipGroup_ =
+                PED::GET_PED_RELATIONSHIP_GROUP_HASH(current);
+            originalRelationshipHome_ =
+                PED::GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(current);
+            originalPersonality_ =
+                PED::_GET_PED_INTERACTION_PERSONALITY(current);
+            originalBrawlingStyle_ =
+                PED::_GET_PED_BRAWLING_STYLE(current);
+            originalMaxHealth_ =
+                ENTITY::GET_ENTITY_MAX_HEALTH(current, FALSE);
+            originalHealth_ =
+                ENTITY::GET_ENTITY_HEALTH(current);
+            for (int i = 0; i < kAsPlayerRankCount; ++i) {
+                originalRanks_[i] =
+                    ATTRIBUTE::GET_ATTRIBUTE_RANK(
+                        current,
+                        kAsPlayerRanks[i]
+                    );
+            }
+            for (int i = 0; i < 4; ++i)
+                originalBlockingFlags_[i] =
+                    PED::GET_PED_CONFIG_FLAG(
+                        current,
+                        kAsPlayerBlockers[i]
+                    ) != FALSE;
+        }
+
         // True when you are still your real character (not yet an animal)
         const bool firstTransform = !controlledPlayer_.valid();
 
@@ -695,6 +732,44 @@ public:
         ENTITY::SET_ENTITY_HEALTH(
             replacement, 1000, Entity{}, FALSE, FALSE
         );
+        if (originalRelationshipGroup_)
+            PED::SET_PED_RELATIONSHIP_GROUP_HASH(
+                replacement,
+                originalRelationshipGroup_
+            );
+        if (originalRelationshipHome_)
+            PED::SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(
+                replacement,
+                originalRelationshipHome_
+            );
+        if (originalPersonality_)
+            PED::_SET_PED_INTERACTION_PERSONALITY(
+                replacement,
+                originalPersonality_
+            );
+        if (originalBrawlingStyle_)
+            PED::_SET_PED_BRAWLING_STYLE(
+                replacement,
+                originalBrawlingStyle_
+            );
+        PED::_SET_PED_HEALTH_CONFIG(
+            replacement,
+            kPlayerHealthConfig
+        );
+        for (int i = 0; i < kAsPlayerRankCount; ++i) {
+            if (originalRanks_[i] > 0)
+                ATTRIBUTE::SET_ATTRIBUTE_BASE_RANK(
+                    replacement,
+                    kAsPlayerRanks[i],
+                    originalRanks_[i]
+                );
+        }
+        for (int i = 0; i < 4; ++i)
+            PED::SET_PED_CONFIG_FLAG(
+                replacement,
+                kAsPlayerBlockers[i],
+                FALSE
+            );
         PED::SET_PED_CAN_RAGDOLL(replacement, TRUE);
         PED::SET_PED_COMBAT_MOVEMENT(replacement, 2);
         PED::SET_PED_KEEP_TASK(replacement, TRUE);
@@ -988,6 +1063,34 @@ public:
                 restoreVehicle,
                 originalSeat_ >= 0 ? originalSeat_ : -1
             );
+        if (originalRelationshipGroup_)
+            PED::SET_PED_RELATIONSHIP_GROUP_HASH(
+                originalPlayer_,
+                originalRelationshipGroup_
+            );
+        if (originalRelationshipHome_)
+            PED::SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(
+                originalPlayer_,
+                originalRelationshipHome_
+            );
+        if (originalPersonality_)
+            PED::_SET_PED_INTERACTION_PERSONALITY(
+                originalPlayer_,
+                originalPersonality_
+            );
+        if (originalBrawlingStyle_)
+            PED::_SET_PED_BRAWLING_STYLE(
+                originalPlayer_,
+                originalBrawlingStyle_
+            );
+        for (int i = 0; i < kAsPlayerRankCount; ++i) {
+            if (originalRanks_[i] > 0)
+                ATTRIBUTE::SET_ATTRIBUTE_BASE_RANK(
+                    originalPlayer_,
+                    kAsPlayerRanks[i],
+                    originalRanks_[i]
+                );
+        }
         if (snapshotReady_) {
             if (originalWantedLevel_ > 0) {
                 PLAYER::SET_MAX_WANTED_LEVEL(5);
@@ -1727,6 +1830,13 @@ private:
     bool snapshotReady_ = false;
     bool revertToStart_ = false;
     bool appearanceSnapshotReady_ = false;
+    uint32_t originalRelationshipGroup_ = 0;
+    uint32_t originalRelationshipHome_ = 0;
+    uint32_t originalPersonality_ = 0;
+    uint32_t originalBrawlingStyle_ = 0;
+    int originalMaxHealth_ = 1000;
+    int originalRanks_[kAsPlayerRankCount] = {};
+    bool originalBlockingFlags_[4] = {};
     bool noclipEnabled_ = false;
     float noclipSpeed_ = 10.f;
     Entity noclipEntity_{};
