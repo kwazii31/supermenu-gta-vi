@@ -970,15 +970,6 @@ public:
             ? controlledPlayer_
             : player();
 
-        if (snapshotReady_ &&
-            originalModelKey_ != 0 &&
-            originalPlayer_.valid() &&
-            ENTITY::DOES_ENTITY_EXIST(originalPlayer_) &&
-            ENTITY::GET_ENTITY_MODEL(originalPlayer_) !=
-                originalModelKey_) {
-            return restoreOriginalModel(originalModelKey_);
-        }
-
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
         {
@@ -1118,6 +1109,29 @@ public:
                     kAsPlayerRanks[i],
                     originalRanks_[i]
                 );
+        }
+        for (int i = 0; i < 4; ++i)
+            PED::SET_PED_CONFIG_FLAG(
+                originalPlayer_,
+                kAsPlayerBlockers[i],
+                originalBlockingFlags_[i]
+            );
+        if (originalWeaponHash_ != 0 &&
+            WEAPON::HAS_PED_GOT_WEAPON(
+                originalPlayer_,
+                static_cast<Hash>(originalWeaponHash_),
+                0,
+                FALSE
+            )) {
+            WEAPON::SET_CURRENT_PED_WEAPON(
+                originalPlayer_,
+                static_cast<Hash>(originalWeaponHash_),
+                TRUE,
+                0,
+                FALSE,
+                FALSE,
+                0
+            );
         }
         if (snapshotReady_) {
             if (originalWantedLevel_ > 0) {
