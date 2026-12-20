@@ -793,9 +793,22 @@ public:
             ? controlledPlayer_
             : player();
 
+        if (snapshotReady_ &&
+            originalModelKey_ != 0 &&
+            originalPlayer_.valid() &&
+            ENTITY::DOES_ENTITY_EXIST(originalPlayer_) &&
+            ENTITY::GET_ENTITY_MODEL(originalPlayer_) !=
+                originalModelKey_) {
+            return restoreOriginalModel(originalModelKey_);
+        }
+
         if (!originalPlayer_.valid() ||
             !ENTITY::DOES_ENTITY_EXIST(originalPlayer_))
         {
+            if (snapshotReady_ &&
+                originalModelKey_ != 0) {
+                return restoreOriginalModel(originalModelKey_);
+            }
             if (snapshotReady_ && originalModelKey_ != 0 &&
                 originalModelKey_ != 0x6B13B6B43F959856ull &&
                 originalModelKey_ != 0xFBF1DAE41545B75Dull) {
