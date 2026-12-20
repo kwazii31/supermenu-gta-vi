@@ -391,6 +391,88 @@ void registerPlayerMods() {
         "Restore control to the preserved Jason or Lucia ped.",
         Category::Player,
         [] { return game().restoreOriginalPlayer(); }));
+    r.add(makeToggle(
+        "player.extra.super_punch",
+        "Super Punch",
+        "Increase AI melee damage dealt by player actions.",
+        Category::Player,
+        [](bool value) {
+            if (value)
+                PED::SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(5.f);
+            else
+                PED::RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER();
+            return true;
+        }
+    ));
+    r.add(makeToggle(
+        "player.extra.fast_melee",
+        "Fast Melee",
+        "Increase melee damage and keep melee combat enabled.",
+        Category::Player,
+        [](bool value) {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            if (value)
+                PED::SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(3.f);
+            else
+                PED::RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER();
+            PED::SET_PED_COMBAT_MOVEMENT(
+                ped,
+                value ? 2 : 1
+            );
+            return true;
+        }
+    ));
+    r.add(makeAction(
+        "player.extra.super_jump",
+        "Super Jump",
+        "Trigger a boosted upward jump.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            TASK::TASK_JUMP(ped, TRUE);
+            return true;
+        }
+    ));
+    r.add(makeAction(
+        "player.extra.low_gravity",
+        "Low Gravity",
+        "Reduce gravity on the player.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            MISC::SET_GRAVITY_LEVEL(1);
+            ENTITY::SET_ENTITY_HAS_GRAVITY(ped, TRUE);
+            return true;
+        }
+    ));
+    r.add(makeAction(
+        "player.extra.high_gravity",
+        "High Gravity",
+        "Restore increased gravity on the player.",
+        Category::Player,
+        [] {
+            Ped ped = PLAYER::GET_PLAYER_PED(
+                PLAYER::GET_PLAYER_INDEX()
+            );
+            if (!ped.valid())
+                return false;
+            MISC::SET_GRAVITY_LEVEL(2);
+            ENTITY::SET_ENTITY_HAS_GRAVITY(ped, TRUE);
+            return true;
+        }
+    ));
     r.add(makeAction("player.animal.jump", "Animal Jump",
         "Jump while controlling a verified animal ped.",
         Category::Player,
